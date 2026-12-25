@@ -1,0 +1,58 @@
+pkgname=technic-remote
+pkgver=2.4.0
+pkgrel=1
+pkgdesc="Pure-C11 remote desktop host for Hyprland, Omarchy & Wayland over Tailscale"
+arch=('x86_64' 'aarch64')
+url="https://github.com/technic-informatique/technic-remote"
+license=('AGPL-3.0-only')
+depends=('wayland' 'libpipewire' 'libei' 'wl-clipboard' 'curl' 'openssl')
+makedepends=('cmake' 'ninja' 'gcc' 'pkgconf' 'wayland-protocols' 'libdrm' 'python' 'nodejs')
+checkdepends=('x264')
+optdepends=(
+    'hyprland: Wayland desktop capture and input integration'
+    'libnotify: desktop notifications via notify-send'
+    'waybar: Omarchy status bar module'
+    'tailscale: Tailnet HTTPS access'
+    'x264: software H.264 encoder fallback'
+)
+install=technic-remote.install
+options=('!debug')
+
+build() {
+    local root="${TECHNIC_REMOTE_SRC_DIR:-${startdir}/../../..}"
+    CFLAGS="${CFLAGS//-fexceptions/}"
+    CFLAGS="${CFLAGS//-fno-omit-frame-pointer/}"
+    CXXFLAGS="${CXXFLAGS//-fexceptions/}"
+    CXXFLAGS="${CXXFLAGS//-fno-omit-frame-pointer/}"
+    export CFLAGS CXXFLAGS
+    cmake -S "${root}/linux" -B "${srcdir}/build" -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DTECHNIC_REMOTE_VERSION="${pkgver}"
+    cmake --build "${srcdir}/build"
+}
+
+check() {
+    ctest --test-dir "${srcdir}/build" --output-on-failure
+}
+
+package() {
+    local root="${TECHNIC_REMOTE_SRC_DIR:-${startdir}/../../..}"
+    install -Dm755 "${srcdir}/build/technic-remote" "${pkgdir}/usr/bin/technic-remote"
+    strip --strip-all -R .comment -R .note.gnu.gold-version -R .note.ABI-tag \
+        "${pkgdir}/usr/bin/technic-remote"
+    install -Dm644 "${root}/linux/packaging/technic-remote-host.service" \
+        "${pkgdir}/usr/lib/systemd/user/technic-remote-host.service"
+    install -Dm755 "${root}/linux/packaging/waybar-technic-remote.sh" \
+        "${pkgdir}/usr/share/technic-remote/waybar-technic-remote.sh"
+    install -Dm644 "${root}/linux/packaging/technic-remote.desktop" \
+        "${pkgdir}/usr/share/applications/technic-remote.desktop"
+    install -dm755 "${pkgdir}/usr/share/technic-remote/web"
+    cp -a "${root}/web/." "${pkgdir}/usr/share/technic-remote/web/"
+    python3 "${root}/scripts/minify-web.py" "${pkgdir}/usr/share/technic-remote/web"
+    install -dm755 "${pkgdir}/usr/share/icons/hicolor/scalable/apps"
+    ln -s /usr/share/technic-remote/web/icon.svg \
+        "${pkgdir}/usr/share/icons/hicolor/scalable/apps/technic-remote.svg"
+    install -dm755 "${pkgdir}/usr/share/licenses/${pkgname}"
+    ln -sf /usr/share/licenses/spdx/AGPL-3.0-only.txt \
+        "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}
