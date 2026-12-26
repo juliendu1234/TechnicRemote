@@ -206,6 +206,17 @@ void refreshDirectIdInfo() {
         info.id = generateMachineId();
         writeDirectConfig(info.id, info.relay, info.relayPublic, info.tls, 7444);
     }
+    // A machine ID (legacy TIC-… or 10 digits) stored as the relay is a
+    // config mix-up carried over from older versions: it can never resolve.
+    // Reset it to the official relay and persist the fix.
+    if (looksLikeDirectIdSpec(info.relay) || looksLikeDirectIdSpec(info.relayPublic)) {
+        info.relay = kOfficialRelay;
+        info.relayPublic = kOfficialRelayPublic;
+        info.tls = false;
+        info.fromDefaultRelay = true;
+        writeDirectConfig(info.id, info.relay, info.relayPublic, info.tls,
+                          info.localPort);
+    }
     info.configured = !info.relay.empty() || !info.relayPublic.empty();
     if (!info.configured) {
         // Official relay, hardcoded. Applied and persisted so the connector
@@ -273,10 +284,10 @@ std::wstring directViewerUrlFor(const std::wstring &remoteId) {
 
 bool looksLikeDirectIdSpec(const std::wstring &raw) {
     // Strip whitespace, an optional URL scheme and the :port/path suffix, then
-    // compare the flattened host against the machine-ID pattern (TIC-XXXXXX).
-    // A machine ID typed into the relay field is a common mix-up: the result
-    // would be a browser URL like http://tic-xxxxxx:8443/ that no DNS can
-    // resolve.
+    // compare the flattened host against the machine-ID patterns: a bare
+    // 10-digit run or the legacy TIC-XXXXXX form. A machine ID stored in the
+    // relay field is a mix-up from older versions: the result would be a
+    // browser URL like http://tic-xxxxxx:8443/ that no DNS can resolve.
     std::wstring s;
     for (wchar_t ch : raw) {
         if (ch == L' ' || ch == L'\t' || ch == L'\r' || ch == L'\n')
@@ -296,6 +307,8 @@ bool looksLikeDirectIdSpec(const std::wstring &raw) {
             continue;
         flat += static_cast<wchar_t>(towupper(ch));
     }
+    if (flat.size() == 10 && flat.find_first_not_of(L"0123456789") == std::wstring::npos)
+        return true;
     if (flat.size() != 9 || flat.compare(0, 3, L"TIC") != 0)
         return false;
     return flat.find_first_not_of(kDirectIdAlphabet) == std::wstring::npos;

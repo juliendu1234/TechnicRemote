@@ -75,6 +75,20 @@ cfg.tls = argBool('tls') || Boolean(cfg.tls);
 let saveWarning = '';
 // IDs are 10 digits only; a legacy TIC-XXXXXX ID is replaced by a fresh one.
 if (cfg.id && !/^\d{10}$/.test(cfg.id)) cfg.id = '';
+// A machine ID stored as the relay (mix-up carried over from older versions)
+// can never resolve: reset it to the official relay.
+function looksLikeIdHost(spec) {
+  if (!spec) return false;
+  const flat = String(spec).replace(/^https?:\/\//i, '')
+    .split(/[/?#:\s]/)[0].replace(/[.\-]/g, '').toUpperCase();
+  return /^\d{10}$/.test(flat) || (flat.length === 9 && flat.startsWith('TIC'));
+}
+if (looksLikeIdHost(cfg.relay) || looksLikeIdHost(cfg.relayPublic)) {
+  console.log('[connector] relais invalide (ID stocké comme relais) → relais officiel');
+  cfg.relay = DEFAULT_RELAY;
+  cfg.relayPublic = DEFAULT_RELAY_PUBLIC;
+  cfg.tls = false;
+}
 if (!cfg.id) cfg.id = generateId();
 if (!cfg.token) cfg.token = crypto.randomBytes(24).toString('hex');
 if (!cfg.relay) {

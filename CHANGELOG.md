@@ -3,6 +3,11 @@
 All notable changes to Technic Remote are documented in this file.
 Each release section is the single source of truth for GitHub Release notes (extracted via `python3 scripts/extract-changelog.py <version>`).
 
+## v2.6.2 (2026-12-26)
+
+### Fixed
+- **Machines stuck with « Relais TIC-XXXXXX injoignable »**: a machine ID stored in the relay field by an older version (config file survives uninstall) can never resolve. Windows panel and connector now detect this and **reset to the official relay automatically** (`assistance.technic-informatique.fr:8447`), then persist the fix. Bare 10-digit IDs stored as relay are sanitized too.
+
 ## v2.6.1 (2026-12-26)
 
 ### Changed
