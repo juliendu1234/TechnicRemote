@@ -252,10 +252,10 @@ final class TailRTCSession: @unchecked Sendable {
         // The strdup'd string intentionally lives for the process lifetime.
         if let stunEnv = ProcessInfo.processInfo.environment["TECHNIC_REMOTE_STUN"] {
             if stunEnv != "off" && stunEnv != "-" && !stunEnv.isEmpty {
-                cfg.stun_server = strdup(stunEnv)
+                cfg.stun_server = UnsafePointer(strdup(stunEnv))
             }
         } else {
-            cfg.stun_server = strdup("stun.l.google.com:19302")
+            cfg.stun_server = UnsafePointer(strdup("stun.l.google.com:19302"))
         }
 
         guard let created = tailrtc_create(&cfg) else {
