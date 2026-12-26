@@ -99,7 +99,16 @@ Options utiles :
 | `--id TIC-XXXXXX` | Fixer l'ID (sinon généré) |
 | `--local-port N` | Port du serveur Technic Remote local (défaut 7444) |
 | `--tls` | Connexion chiffrée vers le relais (si le relais a un certificat) |
+| `--relay-public https://...` | URL publique du relais pour les visionneuses (ex. `https://assistance.technic-informatique.fr`). Enregistrée dans `direct.json` et utilisée par l'app Technic Remote pour le bouton « Se connecter à un ID » ; sans elle, l'app déduit l'URL du port de contrôle (8444 → 8443) |
 | `--config chemin.json` | Emplacement du fichier de configuration |
+
+**Affichage dans l'app** : depuis la v2.5.1, l'application Technic Remote lit
+`~/.technic-remote/direct.json` et affiche l'ID unique de la machine directement
+dans l'onglet **LAN / VPN (Direct)**, avec un champ « Se connecter à un ID »
+pour rejoindre un ordinateur distant depuis le relais. Si le connecteur n'a
+jamais été lancé, l'app pré-crée le fichier avec un ID stable ; configurez le
+relais via `--relay` (et idéalement `--relay-public`) pour activer la
+connexion par ID.
 
 Linux : `technic-direct-connector.service` (systemd) démarre le connecteur en
 continu. Windows : créez une tâche planifiée « Au démarrage de session » qui

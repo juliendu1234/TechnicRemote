@@ -70,7 +70,7 @@ jobs:
             RAW="${GITHUB_REF_NAME}"
             POLICY="release-signing"
             WIN_SIGNING="external"
-            DRAFT="true"
+            DRAFT="false"
             PUBLISH_CF="false"
           fi
           if [[ "$WIN_SIGNING" != "external" && "$WIN_SIGNING" != "signpath" ]]; then
@@ -79,10 +79,8 @@ jobs:
           fi
           if [[ "$WIN_SIGNING" == "external" ]]; then
             if [[ "$POLICY" == "release-signing" && "$DRAFT" != "true" ]]; then
-              echo "::error::Refusing non-draft release when windows_signing is 'external'. Keep draft=true until signed Windows binaries are uploaded."
-              exit 1
+              echo "::notice::Publishing an UNSIGNED release (windows_signing=external, draft=false). Binaries are not code-signed by a certificate authority."
             fi
-            DRAFT="true"
             if [[ "$PUBLISH_CF" == "true" ]]; then
               echo "::notice::Disabling Cloudflare publish while windows_signing is 'external'."
               PUBLISH_CF="false"
@@ -97,7 +95,6 @@ jobs:
           echo "publish_cloudflare=${PUBLISH_CF}" >> "$GITHUB_OUTPUT"
 
   build-macos:
-    if: needs.meta.outputs.signing_policy == 'release-signing'
     needs: meta
     runs-on: macos-26
     steps:
@@ -127,8 +124,8 @@ jobs:
           KEYCHAIN_PASSWORD: ${{ secrets.MACOS_KEYCHAIN_PASSWORD || 'technic-remote-ci-temp' }}
         run: |
           if [[ -z "$MACOS_CERT_P12" || -z "$MACOS_CERT_PASSWORD" ]]; then
-            echo "::error::Missing required macOS signing secrets (MACOS_CERT_P12 / MACOS_CERT_PASSWORD)."
-            exit 1
+            echo "::notice::No macOS signing secrets configured - building with ad-hoc signature (unsigned release)."
+            exit 0
           fi
           KEYCHAIN_PATH="$RUNNER_TEMP/build.keychain-db"
           CERT_PATH="$RUNNER_TEMP/cert.p12"
@@ -149,8 +146,8 @@ jobs:
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
         run: |
           if [[ -z "$APPLE_ID" || -z "$APPLE_TEAM_ID" || -z "$APPLE_APP_PASSWORD" ]]; then
-            echo "::error::Missing required Apple notarization secrets (APPLE_ID / APPLE_TEAM_ID / APPLE_APP_PASSWORD)."
-            exit 1
+            echo "::notice::No Apple notarization secrets configured - skipping notarization (unsigned release)."
+            exit 0
           fi
           xcrun notarytool store-credentials technic-remote-ci \
             --apple-id "$APPLE_ID" \
@@ -367,7 +364,6 @@ jobs:
           if-no-files-found: error
 
   build-linux-arch:
-    if: needs.meta.outputs.signing_policy == 'release-signing'
     needs: meta
     runs-on: ubuntu-latest
     container: archlinux:base-devel
@@ -413,7 +409,6 @@ jobs:
           if-no-files-found: error
 
   build-linux-deb:
-    if: needs.meta.outputs.signing_policy == 'release-signing'
     needs: meta
     strategy:
       fail-fast: false
@@ -484,7 +479,6 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: needs.meta.outputs.signing_policy == 'release-signing'
     needs: [meta, build-macos, build-windows, build-linux-arch, build-linux-deb]
     runs-on: ubuntu-latest
     permissions:
@@ -505,6 +499,13 @@ jobs:
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: windows-x64
+          path: release-artifacts
+
+      - name: Download unsigned Windows artifacts
+        if: needs.meta.outputs.windows_signing != 'signpath'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: windows-x64-unsigned
           path: release-artifacts
 
       - name: Download final Linux Arch artifacts
@@ -555,13 +556,17 @@ jobs:
           TAG="${{ needs.meta.outputs.tag }}"
           WIN_SIGNING="${{ needs.meta.outputs.windows_signing }}"
           DRAFT="${{ needs.meta.outputs.draft }}"
-          if [[ "$WIN_SIGNING" != "signpath" ]]; then
-            DRAFT="true"
-          fi
           if [[ "$DRAFT" != "true" ]]; then
             if [[ ! -f "release-artifacts/Technic Remote-${V}-windows-x64.zip" || ! -f "release-artifacts/Technic Remote-${V}-windows-x64-setup.exe" ]]; then
-              echo "::error::Refusing to publish non-draft release without signed Windows artifacts."
+              echo "::error::Refusing to publish non-draft release without Windows artifacts."
               exit 1
+            fi
+            if [[ "$WIN_SIGNING" != "signpath" ]]; then
+              echo "::notice::Release published with UNSIGNED Windows binaries (no signing certificate configured for this fork)."
+              {
+                echo ""
+                echo "> WARNING: Windows binaries in this release are not code-signed (no signing certificate configured for this fork). SmartScreen may show a warning when running the installer."
+              } >> release-notes.txt
             fi
           fi
           if gh release view "$TAG" >/dev/null 2>&1; then

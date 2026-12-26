@@ -27,6 +27,7 @@ float toggleAnim = 0.0f;
 bool userResized = false;
 LARGE_INTEGER animLastQpc{}, animQpcFreq{};
 bool tsCopied = false, directCopied = false, tsAiCopied = false, dirAiCopied = false;
+bool directIdCopied = false;
 bool hasFetched = false;
 std::optional<bool> pending;
 bool discovering = false, stalePeers = false;
@@ -46,7 +47,8 @@ std::optional<QrCode> qr;
 
 static std::vector<int> focusOrder() {
     std::vector<int> order{TabTailscale, TabDirect, WinMinBtn, WinCloseBtn, Copy, TsOpenConsole, TsGetTailscale,
-                           TsCopyAiBtn, DirPortPill, DirToggle, DirCopyAiBtn, DirAddrCombo, DirCopyBtn, DirResetBtn};
+                           TsCopyAiBtn, DirPortPill, DirToggle, DirCopyAiBtn, DirAddrCombo, DirIdCopyBtn,
+                           DirConnectBtn, DirCopyBtn, DirResetBtn};
     for (int id = FirstPeer; id < int(controls.size()); ++id) order.push_back(id);
     order.insert(order.end(), {FooterVersion, RemoteUnlock, Login});
     return order;
@@ -484,6 +486,9 @@ int runPanel(HINSTANCE instance, std::wstring_view argStr, int show) {
     wc.lpfnWndProc = portProc;
     wc.lpszClassName = portClass;
     RegisterClassW(&wc);
+    wc.lpfnWndProc = directIdProc;
+    wc.lpszClassName = directIdClass;
+    RegisterClassW(&wc);
     wc.lpfnWndProc = vddProc;
     wc.lpszClassName = vddClass;
     RegisterClassW(&wc);
@@ -536,6 +541,16 @@ int runPanel(HINSTANCE instance, std::wstring_view argStr, int show) {
                 continue;
             }
         }
+        if (directIdWindow && (msg.hwnd == directIdWindow || IsChild(directIdWindow, msg.hwnd))) {
+            if (msg.message == WM_KEYDOWN && msg.wParam == VK_ESCAPE) {
+                DestroyWindow(directIdWindow);
+                continue;
+            }
+            if (msg.message == WM_KEYDOWN && msg.wParam == VK_RETURN) {
+                applyDirectIdFromPopover();
+                continue;
+            }
+        }
         if (vddWindow && (msg.hwnd == vddWindow || IsChild(vddWindow, msg.hwnd)) &&
             msg.message == WM_KEYDOWN && msg.wParam == VK_ESCAPE && !vddBusy) {
             DestroyWindow(vddWindow);
@@ -547,6 +562,7 @@ int runPanel(HINSTANCE instance, std::wstring_view argStr, int show) {
             continue;
         }
         if (!(portWindow && IsDialogMessageW(portWindow, &msg)) &&
+            !(directIdWindow && IsDialogMessageW(directIdWindow, &msg)) &&
             !(vddWindow && IsDialogMessageW(vddWindow, &msg))) {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);

@@ -110,6 +110,8 @@ InstallerLaunchArgs parseInstallerCommandLine(const std::wstring &defaultDir, st
             else if (arg == L"--open-panel") out.openPanelAfterSilent = true;
             else if (arg == L"--remote-unlock") out.silentRemoteUnlock = true;
             else if (arg == L"--no-remote-unlock") out.silentRemoteUnlock = false;
+            else if (arg == L"--desktop-shortcut") out.silentDesktopShortcut = true;
+            else if (arg == L"--no-desktop-shortcut") out.silentDesktopShortcut = false;
             else if (arg == L"--lang" && i + 1 < argc) langOut = tv::i18n::resolveLanguage(tv::i18n::toUtf8(argv[++i]));
             else if (arg == L"--run-uninstall" && !fromBootstrap) out.runUninstallWorker = true;
             else if (arg == L"--run-install" && !fromBootstrap) {
@@ -150,6 +152,7 @@ std::optional<int> runInstallerWorkerOrSilent(const InstallerLaunchArgs &args, c
             elevParams += args.uninstall ? L" --uninstall /VERYSILENT" : L" /VERYSILENT";
             if (!args.uninstall) {
                 if (args.openPanelAfterSilent) elevParams += L" --open-panel";
+                if (!args.silentDesktopShortcut) elevParams += L" --no-desktop-shortcut";
                 if (args.silentRemoteUnlock.has_value())
                     elevParams += *args.silentRemoteUnlock ? L" --remote-unlock" : L" --no-remote-unlock";
             }
@@ -171,9 +174,12 @@ std::optional<int> runInstallerWorkerOrSilent(const InstallerLaunchArgs &args, c
         }
         std::wstring err;
         uint32_t code = 0;
-        bool installSvc = args.silentRemoteUnlock.value_or(isServiceInstalled());
+        // Silent defaults mirror the installer UI ("Recommended" service +
+        // desktop shortcut pre-checked) so a double-click install needs no
+        // interaction and matches what an unattended deployment expects.
+        bool installSvc = args.silentRemoteUnlock.value_or(true);
         bool ok = args.uninstall ? performUninstall(err, &code)
-                                 : performInstall(installDir, installSvc, false, err, &code);
+                                 : performInstall(installDir, installSvc, args.silentDesktopShortcut, err, &code);
         if (ok && !args.uninstall) {
             auto app = tv::fs::join(installDir, L"Technic Remote.exe");
             if (tv::fs::exists(app)) {

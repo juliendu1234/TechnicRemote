@@ -3,6 +3,16 @@
 All notable changes to Technic Remote are documented in this file.
 Each release section is the single source of truth for GitHub Release notes (extracted via `python3 scripts/extract-changelog.py <version>`).
 
+## v2.5.1 (2026-12-26)
+
+### Highlights
+- **Unique machine ID & connect-by-ID in the app (Technic Direct)**: The Windows panel's Direct tab now shows the machine's unique ID (`TIC-XXXXXX`, read from the Technic Direct connector config at `%USERPROFILE%\.technic-remote\direct.json`, auto-generated on first launch so it stays stable) with a copy button, plus a **"Connect to an ID…"** button with a popover to enter a remote machine's ID and open its session through the relay. Localized in all 9 languages. The connector gained an optional `--relay-public` option to declare the relay's viewer URL explicitly.
+- **Fully silent quick installer**: Double-clicking the setup now installs with zero interaction (desktop shortcut and Remote Unlock service enabled by default, matching the installer UI) and opens the Technic Remote panel when done. `/VERYSILENT`, `/S`, `--silent` still work for scripted deployments, `--no-desktop-shortcut` / `--no-remote-unlock` opt out, and `--interactive` restores the classic setup UI. Silent installs also create the desktop shortcut (previously skipped).
+
+### Releases & packaging
+- **macOS & Linux release builds for this fork**: The release workflow now always builds the macOS `.dmg`/`.zip`/`.tar.xz` (ad-hoc codesign when no Apple Developer certificate/notarization secrets are configured) and the Linux `.deb` (amd64/arm64) + Arch `.pkg.tar.zst` packages, and publishes a GitHub Release on tag push. Fixed the broken `publish` job dependencies (`needs: eta, …]` → `[meta, …]`).
+
+
 ## v2.5.0 (2026-12-25)
 
 Merry Christmas! Here is v2.5.0, my Christmas gift release 🎄

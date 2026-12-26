@@ -41,7 +41,7 @@ enum class State { Ready, Working, Done, Error };
 Mode gMode = Mode::Install;
 State gState = State::Ready;
 bool gOptRemoteUnlock = true;
-bool gOptDesktopShortcut = false;
+bool gOptDesktopShortcut = true;
 bool gWasUserHostRunning = false;
 bool gAutoRelaunched = false;
 std::wstring gInstallDir;

@@ -103,6 +103,7 @@ struct InstallerLaunchArgs {
     bool silent = false;
     bool openPanelAfterSilent = false;
     std::optional<bool> silentRemoteUnlock;
+    bool silentDesktopShortcut = true;
     bool runInstallWorker = false;
     bool runUninstallWorker = false;
     std::wstring workerDir;

@@ -1,5 +1,6 @@
 #include "PanelState.h"
 #include <cwchar>
+#include <cwctype>
 #include <thread>
 
 namespace panel_ui {
@@ -220,6 +221,196 @@ void openPortPopover() {
         y = std::max<int>(mi.rcWork.top + 6, pr.top - h - px(6));
     dialogs.portWindow = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, portClass, L"", WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN,
                                          x, y, w, h, mainWindow, nullptr, GetModuleHandleW(nullptr), nullptr);
+}
+
+// --- Direct Connect-by-ID Popover ---
+
+namespace {
+
+void paintDirectIdPopover(HWND w) {
+    ensureD2D();
+    PAINTSTRUCT ps{};
+    HDC dc = BeginPaint(w, &ps);
+    RECT cr{};
+    GetClientRect(w, &cr);
+    int cw = std::max(1L, cr.right), ch = std::max(1L, cr.bottom);
+    HDC mem = CreateCompatibleDC(dc);
+    HBITMAP bmp = CreateCompatibleBitmap(dc, cw, ch);
+    auto oldBmp = SelectObject(mem, bmp);
+
+    if (theme.d2dRT) {
+        RECT lr{0, 0, cw, ch};
+        theme.d2dRT->BindDC(mem, &lr);
+        theme.d2dRT->BeginDraw();
+        theme.d2dRT->SetTransform(D2D1::Matrix3x2F::Identity());
+        theme.d2dRT->Clear(d2dColor(theme.card));
+
+        float pad = pxf(14.0f);
+        drawText(T(tv::i18n::Key::DirectConnectPopoverTitle), theme.fmtSemiBold.Get(), pad, pxf(12.0f),
+                 float(cw) - pad * 2.0f, pxf(18.0f), theme.ink);
+
+        // Rounded frame behind the ID edit field
+        fillRoundRect(pad, pxf(36.0f), float(cw) - pad * 2.0f, pxf(28.0f), pxf(7.0f), theme.bg, theme.line, 1.0f, 1.0f);
+
+        std::wstring hint =
+            dialogs.directIdHintText.empty() ? T(tv::i18n::Key::DirectIdHint) : dialogs.directIdHintText;
+        if (theme.dwFactory && theme.fmtSmall) {
+            ComPtr<IDWriteTextLayout> layout;
+            if (SUCCEEDED(theme.dwFactory->CreateTextLayout(hint.c_str(), UINT32(hint.size()), theme.fmtSmall.Get(),
+                                                            float(cw) - pad * 2.0f, pxf(34.0f), &layout))) {
+                layout->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP);
+                auto br = makeBrush(dialogs.directIdHintError ? RGB(224, 68, 62) : theme.muted);
+                theme.d2dRT->DrawTextLayout(D2D1::Point2F(pad, pxf(72.0f)), layout.Get(), br.Get(),
+                                            D2D1_DRAW_TEXT_OPTIONS_CLIP);
+            }
+        }
+        theme.d2dRT->EndDraw();
+    }
+
+    BitBlt(dc, 0, 0, cw, ch, mem, 0, 0, SRCCOPY);
+    SelectObject(mem, oldBmp);
+    DeleteObject(bmp);
+    DeleteDC(mem);
+    EndPaint(w, &ps);
+}
+
+void layoutDirectIdControls(HWND w, int s) {
+    auto dpx = [s](int n) { return MulDiv(n, s * theme.textScale, 9600); };
+    HFONT nextMono = CreateFontW(-dpx(13), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+                                 OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_NATURAL_QUALITY, DEFAULT_PITCH,
+                                 L"Consolas");
+    if (nextMono) {
+        if (dialogs.directIdEdit) SendMessageW(dialogs.directIdEdit, WM_SETFONT, (WPARAM)nextMono, TRUE);
+        if (dialogs.directIdMonoFont) DeleteObject(dialogs.directIdMonoFont);
+        dialogs.directIdMonoFont = nextMono;
+    }
+    if (dialogs.directIdEdit)
+        MoveWindow(dialogs.directIdEdit, dpx(21), dpx(41), dpx(190), dpx(18), TRUE);
+    if (dialogs.directIdApplyBtn)
+        MoveWindow(dialogs.directIdApplyBtn, dpx(219), dpx(36), dpx(60), dpx(28), TRUE);
+    InvalidateRect(w, nullptr, TRUE);
+}
+} // namespace
+
+LRESULT CALLBACK directIdProc(HWND w, UINT msg, WPARAM a, LPARAM b) {
+    switch (msg) {
+    case WM_CREATE: {
+        applyPopoverDwmStyle(w);
+        dialogs.directIdEdit = CreateWindowExW(0, L"EDIT", L"",
+                                               WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL | ES_UPPERCASE,
+                                               0, 0, 1, 1, w, (HMENU)(INT_PTR)DirectIdEdit,
+                                               GetModuleHandleW(nullptr), nullptr);
+        dialogs.directIdApplyBtn = CreateWindowExW(0, L"BUTTON", T(tv::i18n::Key::DirectConnectBtn).c_str(),
+                                                   WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW, 0, 0, 1, 1, w,
+                                                   (HMENU)(INT_PTR)DirectIdApply, GetModuleHandleW(nullptr), nullptr);
+        SetWindowSubclass(dialogs.directIdApplyBtn, hoverProc, 1, 0);
+        layoutDirectIdControls(w, GetDpiForWindow(w));
+        SetFocus(dialogs.directIdEdit);
+        return 0;
+    }
+    case WM_DPICHANGED: {
+        auto r = reinterpret_cast<const RECT *>(b);
+        SetWindowPos(w, nullptr, r->left, r->top, r->right - r->left, r->bottom - r->top, SWP_NOZORDER);
+        layoutDirectIdControls(w, HIWORD(a));
+        return 0;
+    }
+    case WM_CTLCOLOREDIT: {
+        SetBkColor((HDC)a, theme.bg);
+        SetTextColor((HDC)a, theme.ink);
+        return (LRESULT)theme.surfaceBrush;
+    }
+    case WM_ERASEBKGND:
+        return 1;
+    case WM_PAINT:
+        paintDirectIdPopover(w);
+        return 0;
+    case WM_DRAWITEM:
+        drawPrimaryPopoverButton(*(DRAWITEMSTRUCT *)b);
+        return TRUE;
+    case WM_ACTIVATE:
+        if (LOWORD(a) == WA_INACTIVE) {
+            DestroyWindow(w);
+            return 0;
+        }
+        break;
+    case WM_COMMAND:
+        if (LOWORD(a) == DirectIdApply && HIWORD(a) == BN_CLICKED) {
+            applyDirectIdFromPopover();
+            return 0;
+        }
+        break;
+    case WM_DESTROY:
+        if (dialogs.directIdMonoFont) {
+            DeleteObject(dialogs.directIdMonoFont);
+            dialogs.directIdMonoFont = nullptr;
+        }
+        dialogs.directIdEdit = nullptr;
+        dialogs.directIdApplyBtn = nullptr;
+        dialogs.directIdWindow = nullptr;
+        return 0;
+    }
+    return DefWindowProcW(w, msg, a, b);
+}
+
+void openDirectIdPopover() {
+    if (dialogs.directIdWindow) {
+        DestroyWindow(dialogs.directIdWindow);
+        return;
+    }
+    if (dialogs.portWindow)
+        DestroyWindow(dialogs.portWindow);
+    if (!directIdLoaded)
+        refreshDirectIdInfo();
+    dialogs.directIdHintText.clear();
+    dialogs.directIdHintError = false;
+    RECT pr = controlScreenRect(DirConnectBtn);
+    MONITORINFO mi{sizeof mi};
+    GetMonitorInfoW(MonitorFromWindow(mainWindow, MONITOR_DEFAULTTONEAREST), &mi);
+    int w = px(300), h = px(110);
+    int x = std::clamp<int>(pr.left, mi.rcWork.left + 6, mi.rcWork.right - w - 6);
+    int y = pr.bottom + px(6);
+    if (y + h > mi.rcWork.bottom - 6)
+        y = std::max<int>(mi.rcWork.top + 6, pr.top - h - px(6));
+    dialogs.directIdWindow =
+        CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, directIdClass, L"",
+                        WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN, x, y, w, h, mainWindow, nullptr,
+                        GetModuleHandleW(nullptr), nullptr);
+}
+
+void applyDirectIdFromPopover() {
+    if (!dialogs.directIdWindow)
+        return;
+    auto raw = getText(dialogs.directIdEdit);
+    // Normalize: strip spaces/dashes, uppercase, optional TIC- prefix.
+    std::wstring id;
+    for (wchar_t ch : raw) {
+        if (ch == L' ' || ch == L'\t' || ch == L'-')
+            continue;
+        id += static_cast<wchar_t>(towupper(ch));
+    }
+    if (id.size() == 9 && id.compare(0, 3, L"TIC") == 0)
+        id = id.substr(3);
+    bool valid = id.size() == 6 && id.find_first_not_of(kDirectIdAlphabet) == std::wstring::npos;
+    if (!valid) {
+        dialogs.directIdHintText = T(tv::i18n::Key::DirectInvalidId);
+        dialogs.directIdHintError = true;
+        InvalidateRect(dialogs.directIdWindow, nullptr, FALSE);
+        return;
+    }
+    std::wstring fullId = L"TIC-" + id;
+    std::wstring url = directViewerUrlFor(fullId);
+    if (url.empty()) {
+        dialogs.directIdHintText = T(tv::i18n::Key::DirectRelayMissing);
+        dialogs.directIdHintError = true;
+        InvalidateRect(dialogs.directIdWindow, nullptr, FALSE);
+        return;
+    }
+    HWND owner = mainWindow;
+    DestroyWindow(dialogs.directIdWindow);
+    if (!openUrl(url)) {
+        MessageBoxW(owner, T(tv::i18n::Key::ErrOpenBrowser).c_str(), T(tv::i18n::Key::AppTitle).c_str(),
+                    MB_ICONWARNING);
+    }
 }
 
 // --- Virtual Display Driver Install Dialog ---

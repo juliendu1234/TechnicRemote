@@ -36,7 +36,7 @@ extern float currentCardH, targetCardH;
 extern float toggleAnim;
 extern bool userResized;
 extern LARGE_INTEGER animLastQpc, animQpcFreq;
-extern bool tsCopied, directCopied, tsAiCopied, dirAiCopied;
+extern bool tsCopied, directCopied, tsAiCopied, dirAiCopied, directIdCopied;
 extern bool hasFetched;
 extern std::optional<bool> pending;
 extern bool discovering, stalePeers;
@@ -66,6 +66,8 @@ extern std::optional<QrCode> qr;
 // Convenience aliases matching Panel.cpp
 inline HWND &window = mainWindow;
 inline HWND &portWindow = dialogs.portWindow;
+inline HWND &directIdWindow = dialogs.directIdWindow, &directIdEdit = dialogs.directIdEdit,
+            &directIdApplyBtn = dialogs.directIdApplyBtn;
 inline HWND &vddWindow = dialogs.vddWindow, &vddStatusLbl = dialogs.vddStatusLbl,
             &vddInstallBtn = dialogs.vddInstallBtn, &vddCancelBtn = dialogs.vddCancelBtn;
 inline bool &updateCheckBusy = dialogs.updateCheckBusy, &updateApplyBusy = dialogs.updateApplyBusy;

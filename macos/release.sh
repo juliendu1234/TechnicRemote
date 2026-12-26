@@ -7,11 +7,13 @@ fail() {
     exit 1
 }
 
+UNSIGNED=0
 if [[ -z "${NOTARY_PROFILE:-}" ]]; then
-    fail "NOTARY_PROFILE is required for official macOS releases. Store credentials with 'xcrun notarytool store-credentials <profile> --apple-id <email> --team-id <TEAM_ID> --password <app-specific-password>' and pass NOTARY_PROFILE=<profile>."
+    echo "NOTARY_PROFILE not set - producing an UNSIGNED (ad-hoc codesign) release. Gatekeeper will warn on first launch."
+    UNSIGNED=1
 fi
 
-identities=$(security find-identity -v -p codesigning 2>&1) || fail "failed to query codesigning identities from keychain"
+identities=$(security find-identity -v -p codesigning 2>&1) || identities=""
 
 if [[ -z "${SIGN_IDENTITY:-}" ]]; then
     if [[ -n "${APPLE_TEAM_ID:-}" ]]; then
@@ -21,15 +23,27 @@ if [[ -z "${SIGN_IDENTITY:-}" ]]; then
     fi
 fi
 
-[[ -n "${SIGN_IDENTITY:-}" ]] || fail "no matching 'Developer ID Application' certificate found in keychain${APPLE_TEAM_ID:+ for team ${APPLE_TEAM_ID}}"
-[[ "$SIGN_IDENTITY" == "Developer ID Application:"* ]] || fail "SIGN_IDENTITY must be a 'Developer ID Application:' identity (got: ${SIGN_IDENTITY})"
-if [[ -n "${APPLE_TEAM_ID:-}" && "$SIGN_IDENTITY" != *"(${APPLE_TEAM_ID})" ]]; then
-    fail "SIGN_IDENTITY '${SIGN_IDENTITY}' does not match APPLE_TEAM_ID '${APPLE_TEAM_ID}'"
+if [[ "$UNSIGNED" == "1" && -z "${SIGN_IDENTITY:-}" ]]; then
+    # No Apple Developer certificate available: fall back to ad-hoc signing so
+    # the app still runs locally (forks without a paid Apple account).
+    SIGN_IDENTITY="-"
 fi
-grep -Fq -- "\"${SIGN_IDENTITY}\"" <<<"$identities" || fail "SIGN_IDENTITY '${SIGN_IDENTITY}' was not found in valid codesigning identities"
+
+[[ -n "${SIGN_IDENTITY:-}" ]] || fail "no matching 'Developer ID Application' certificate found in keychain${APPLE_TEAM_ID:+ for team ${APPLE_TEAM_ID}}"
+if [[ "$SIGN_IDENTITY" != "-" ]]; then
+    [[ "$SIGN_IDENTITY" == "Developer ID Application:"* ]] || fail "SIGN_IDENTITY must be a 'Developer ID Application:' identity (got: ${SIGN_IDENTITY})"
+    if [[ -n "${APPLE_TEAM_ID:-}" && "$SIGN_IDENTITY" != *"(${APPLE_TEAM_ID})" ]]; then
+        fail "SIGN_IDENTITY '${SIGN_IDENTITY}' does not match APPLE_TEAM_ID '${APPLE_TEAM_ID}'"
+    fi
+    grep -Fq -- "\"${SIGN_IDENTITY}\"" <<<"$identities" || fail "SIGN_IDENTITY '${SIGN_IDENTITY}' was not found in valid codesigning identities"
+fi
 
 export SIGN_IDENTITY
-export HARDENED_RUNTIME=1
+if [[ "$SIGN_IDENTITY" == "-" ]]; then
+    export HARDENED_RUNTIME=0
+else
+    export HARDENED_RUNTIME=1
+fi
 
 arch=${ARCH:-$(uname -m)}
 version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Packaging/Info.plist)
@@ -86,34 +100,48 @@ if [[ "$arch" == "arm64" ]]; then
     python3 repack-dmg.py "$dmg_path" "$app/Contents/MacOS/Technic Remote"
 fi
 
-codesign --force --sign "$SIGN_IDENTITY" --timestamp "$dmg_path"
+if [[ "$UNSIGNED" == "1" ]]; then
+    # Ad-hoc path: sign locally, skip notarization, stapling and Gatekeeper
+    # validation (those require a Developer ID certificate + Apple account).
+    codesign --force --sign "$SIGN_IDENTITY" "$app"
+    codesign --force --sign "$SIGN_IDENTITY" "$dmg_path"
+    codesign --verify --deep --strict "$app"
+    echo "Ad-hoc signed (unsigned release):"
+    if [[ -f "$tar_xz_path" ]]; then
+        ls -lh "$dmg_path" "$zip_path" "$tar_xz_path"
+    else
+        ls -lh "$dmg_path" "$zip_path"
+    fi
+else
+    codesign --force --sign "$SIGN_IDENTITY" --timestamp "$dmg_path"
 
-echo "Submitting $dmg_path for Apple notarization (profile: $NOTARY_PROFILE)..."
-xcrun notarytool submit "$dmg_path" --keychain-profile "$NOTARY_PROFILE" --wait
-xcrun stapler staple "$dmg_path"
-xcrun stapler staple "$app"
+    echo "Submitting $dmg_path for Apple notarization (profile: $NOTARY_PROFILE)..."
+    xcrun notarytool submit "$dmg_path" --keychain-profile "$NOTARY_PROFILE" --wait
+    xcrun stapler staple "$dmg_path"
+    xcrun stapler staple "$app"
 
-codesign --verify --deep --strict "$app"
-verify_codesign_metadata "$app" 1
-xcrun stapler validate "$app"
-spctl -a -t exec -vvv "$app"
+    codesign --verify --deep --strict "$app"
+    verify_codesign_metadata "$app" 1
+    xcrun stapler validate "$app"
+    spctl -a -t exec -vvv "$app"
 
-codesign --verify --strict "$dmg_path"
-verify_codesign_metadata "$dmg_path" 0
-xcrun stapler validate "$dmg_path"
-spctl -a -t open --context context:primary-signature -vvv "$dmg_path"
+    codesign --verify --strict "$dmg_path"
+    verify_codesign_metadata "$dmg_path" 0
+    xcrun stapler validate "$dmg_path"
+    spctl -a -t open --context context:primary-signature -vvv "$dmg_path"
+
+    echo "Notarized and verified:"
+    if [[ -f "$tar_xz_path" ]]; then
+        ls -lh "$dmg_path" "$zip_path" "$tar_xz_path"
+    else
+        ls -lh "$dmg_path" "$zip_path"
+    fi
+fi
 
 ditto -c -k --norsrc --noextattr --keepParent "$app" "$zip_path"
 python3 repack-zip.py "$zip_path"
 unzip -t "$zip_path"
 package_tar_xz
-
-echo "Notarized and verified:"
-if [[ -f "$tar_xz_path" ]]; then
-    ls -lh "$dmg_path" "$zip_path" "$tar_xz_path"
-else
-    ls -lh "$dmg_path" "$zip_path"
-fi
 
 bin_bytes=$(stat -f%z "$app/Contents/MacOS/Technic Remote")
 web_bytes=$(find "$app/Contents/Resources/Web" -type f -exec stat -f%z {} + | awk '{s+=$1} END {print s+0}')

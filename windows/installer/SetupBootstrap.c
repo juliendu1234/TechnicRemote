@@ -115,6 +115,35 @@ static int is_silent_cmdline(const wchar_t *cmd) {
     return 0;
 }
 
+/* Escape hatch to force the classic interactive setup UI (checkboxes, folder
+ * picker). Anything else - including a plain double-click - installs silently
+ * and opens the Technic Remote panel when finished. */
+static wchar_t wlower(wchar_t c) {
+    if (c >= L'A' && c <= L'Z') c += 32;
+    return c;
+}
+
+static int contains_ci(const wchar_t *hay, const wchar_t *needle) {
+    if (!hay || !needle) return 0;
+    for (const wchar_t *p = hay; *p; ++p) {
+        int ok = 1;
+        for (int i = 0; needle[i]; ++i) {
+            if (wlower(p[i]) != wlower(needle[i])) { ok = 0; break; }
+        }
+        if (ok) return 1;
+    }
+    return 0;
+}
+
+static int is_interactive_cmdline(const wchar_t *cmd) {
+    if (!cmd) return 0;
+    if (contains_ci(cmd, L"--interactive")) return 1;
+    if (contains_ci(cmd, L"/interactive")) return 1;
+    if (contains_ci(cmd, L"--ui")) return 1;
+    if (contains_ci(cmd, L"/ui")) return 1;
+    return 0;
+}
+
 static const wchar_t *skip_argv0(const wchar_t *cmd) {
     if (!cmd) return L"";
     while (*cmd == L' ' || *cmd == L'\t') ++cmd;
@@ -186,7 +215,8 @@ static void remove_tree(const wchar_t *dir) {
 void WINAPI wWinMainCRTStartup(void) {
     const wchar_t *fullCmd = GetCommandLineW();
     const wchar_t *extraArgs = skip_argv0(fullCmd);
-    int silent = is_silent_cmdline(extraArgs);
+    int interactive = is_interactive_cmdline(extraArgs);
+    int silent = !interactive; /* double-click (no flags) = fully silent install */
 
     static wchar_t selfSetupExe[MAX_PATH];
     DWORD selfLen = GetModuleFileNameW(NULL, selfSetupExe, MAX_PATH);
@@ -307,6 +337,10 @@ void WINAPI wWinMainCRTStartup(void) {
                 wcat_quoted(childCmd, cmdCap, payloadDir);
     if (cmdOk && extraLen > 0) {
         cmdOk = wcat_checked(childCmd, cmdCap, L" ") && wcat_checked(childCmd, cmdCap, extraArgs);
+    }
+    /* Default run: no flags at all -> silently install and open the panel. */
+    if (cmdOk && !interactive && !is_silent_cmdline(extraArgs)) {
+        cmdOk = wcat_checked(childCmd, cmdCap, L" /VERYSILENT --open-panel");
     }
 
     DWORD exitCode = 1;

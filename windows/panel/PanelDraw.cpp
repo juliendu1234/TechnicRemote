@@ -16,9 +16,11 @@ static void drawControl(int id) {
 
     if (id == SectionLabel || id == HostLabel || id == HintLabel ||
         id == DirectTitle || id == DirectSubtitle || id == NoInterface ||
+        id == DirIdLabel ||
         id == PeersTitle || id == EmptyLabel) {
         IDWriteTextFormat *fmt = id == HostLabel || id == DirectTitle         ? fmtHost.Get()
                                  : id == SectionLabel || id == PeersTitle    ? fmtMedium.Get()
+                                 : id == DirIdLabel                          ? fmtSmall.Get()
                                  : id == DirectSubtitle || id == NoInterface ? fmtSmall.Get()
                                                                                         : fmtRegular.Get();
         bool isErrHint = (id == HintLabel && model.url.empty() && !model.networkError.empty()) ||
@@ -29,6 +31,9 @@ static void drawControl(int id) {
         bool wrapHint = (id == HintLabel && bh > px(22));
         drawText(controls[id].text, fmt, 0.0f, 0.0f, float(bw), float(bh), col,
                  DWRITE_TEXT_ALIGNMENT_LEADING, false, wrapHint);
+    } else if (id == DirIdValue) {
+        auto *tf = fmtMono ? fmtMono.Get() : fmtHost.Get();
+        drawText(controls[id].text, tf, 0.0f, 0.0f, float(bw), float(bh), ink);
     } else if (id == TabTailscale || id == TabDirect) {
         bool isTs = (id == TabTailscale);
         bool selected = (isTs && shareTab == ShareTab::Tailscale) || (!isTs && shareTab == ShareTab::Direct);
@@ -94,8 +99,9 @@ static void drawControl(int id) {
         COLORREF fg = (hot || pressed) ? theme.accentHover : accent;
         drawText(controls[id].text, fmtRegular.Get(), 0.0f, 0.0f, float(bw), float(bh), fg,
                  DWRITE_TEXT_ALIGNMENT_LEADING, hot || pressed, bh > px(22));
-    } else if (id == TsCopyAiBtn || id == DirCopyAiBtn) {
-        const bool isCopied = (id == TsCopyAiBtn) ? tsAiCopied : dirAiCopied;
+    } else if (id == TsCopyAiBtn || id == DirCopyAiBtn || id == DirIdCopyBtn) {
+        const bool isCopied = (id == DirIdCopyBtn) ? directIdCopied
+                                                 : (id == TsCopyAiBtn) ? tsAiCopied : dirAiCopied;
         COLORREF fill = isCopied ? goodPill
                         : pressed ? tint
                         : hot     ? btnHover
@@ -341,7 +347,7 @@ static void drawControl(int id) {
             }
         }
     } else {
-        bool primary = (id == Copy || id == DirCopyBtn);
+        bool primary = (id == Copy || id == DirCopyBtn || id == DirConnectBtn);
         const QrCode *qrToDraw =
             (id == QR && qr && !compact()) ? &*qr
             : (id == DirQrBtn && directQr)         ? &*directQr
@@ -619,7 +625,7 @@ void paint() {
                                             pxf(82 + cardH)-scrollY), D2D1_ANTIALIAS_MODE_ALIASED);
         for (int id : {HostLabel, HintLabel, Copy, QR, TsOpenConsole, TsGetTailscale, TsCopyAiBtn, DirectTitle, DirToggle,
                        DirectSubtitle, DirCopyAiBtn, DirPortPill, DirAddrCombo, NoInterface, DirCopyBtn, DirResetBtn,
-                       DirQrBtn})
+                       DirQrBtn, DirIdLabel, DirIdValue, DirIdCopyBtn, DirConnectBtn})
             drawControl(id);
         rt->PopAxisAlignedClip();
         drawControl(PeersTitle);

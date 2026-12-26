@@ -177,8 +177,8 @@ float desiredCardHeight() {
         return (isTailscaleHttpsRequired() || isTailscaleUnexpectedError()) ? 114.0f : 72.0f;
     }
     if (model.directEnabled)
-        return model.directError.empty() ? 182.0f : 224.0f;
-    return model.directError.empty() ? 72.0f : 114.0f;
+        return model.directError.empty() ? 258.0f : 300.0f;
+    return model.directError.empty() ? 106.0f : 148.0f;
 }
 
 void fitWindowHeight() {
@@ -310,11 +310,27 @@ void layout() {
     float dirTitleW = std::min(float(width - 190), measureTextWidth(controls[DirectTitle].text, fmtHost.Get()) /
                                                        (float(dpi * textScale) / 9600.0f) + 6.0f);
     int dirTitleDip = std::max(40, int(std::ceil(dirTitleW)));
-    const int dirErrShift = model.directError.empty() ? 0 : 42;
+    // Share rows shift down when the unique-ID / connect-by-ID rows are shown.
+    const int idRowShift = model.directError.empty() ? 0 : 42;
+    const int dirErrShift = 76 + idRowShift;
     putScrollable(DirectTitle, 36, cardTop + 14, dirTitleDip, 21);
     putScrollable(DirPortPill, 36 + dirTitleDip + 6, cardTop + 14, 58, 20);
     putScrollable(DirToggle, width - 36 - 38, cardTop + 22, 38, 22);
     putScrollable(DirectSubtitle, 36, cardTop + 37, width - 122, 18);
+    // Unique machine ID row (Direct tab, expanded card)
+    putScrollable(DirIdLabel, 36, cardTop + 68 + idRowShift, std::min(180, width - 150), 16);
+    putScrollable(DirIdValue, 36, cardTop + 84 + idRowShift, std::min(220, width - 170), 24);
+    putScrollable(DirIdCopyBtn, width - 36 - 72, cardTop + 82 + idRowShift, 72, 28);
+    // Connect-to-ID button (always visible on the Direct tab)
+    {
+        float scaleF = float(dpi * textScale) / 9600.0f;
+        int connW = std::clamp(
+            int(std::ceil(measureTextWidth(controls[DirConnectBtn].text, fmtSemiBold.Get()) / scaleF)) + 44, 150,
+            std::max(150, width - 72));
+        const int connShift =
+            model.directEnabled ? idRowShift : (model.directError.empty() ? 0 : 46);
+        putScrollable(DirConnectBtn, 36, cardTop + (model.directEnabled ? 116 : 58) + connShift, connW, 32);
+    }
     {
         float scaleF = float(dpi * textScale) / 9600.0f;
         int dirAiW = std::clamp(
@@ -347,7 +363,7 @@ void layout() {
     put(RemoteUnlock, unlockX, height - 35, unlockW, 24);
     put(Login, loginX, height - 35, loginW, 24);
 
-    for (int id : {RemoteUnlock, DirPortPill, DirResetBtn, FooterVersion}) {
+    for (int id : {RemoteUnlock, DirPortPill, DirResetBtn, DirIdValue, DirConnectBtn, FooterVersion}) {
         TOOLINFOW tool{sizeof tool};
         tool.hwnd = window;
         tool.uId = id;
@@ -516,6 +532,23 @@ void render(bool forceLayout) {
                      : model.directEnabled ? T(tv::i18n::Key::DirectSubtitleActive)
                                            : T(tv::i18n::Key::DirectSubtitleInactive);
     set(DirectSubtitle, sub);
+    // Technic Direct unique machine ID (read from the connector config)
+    if (!directIdLoaded)
+        refreshDirectIdInfo();
+    set(DirIdLabel, T(tv::i18n::Key::DirectIdLabel));
+    set(DirIdValue, directIdInfo.id.empty() ? L"\u2014" : directIdInfo.id);
+    set(DirIdCopyBtn, T(directIdCopied ? tv::i18n::Key::BtnCopied : tv::i18n::Key::DirectCopyIdBtn));
+    set(DirConnectBtn, T(tv::i18n::Key::DirectConnectBtn));
+    {
+        std::wstring connectTip;
+        if (!directIdInfo.configured)
+            connectTip = T(tv::i18n::Key::DirectRelayMissing);
+        else if (directIdInfo.relayPublic.empty())
+            connectTip = T(tv::i18n::Key::DirectIdHint);
+        updateTooltipText(DirConnectBtn, connectTip);
+        if (!directIdInfo.configured)
+            updateTooltipText(DirIdValue, T(tv::i18n::Key::DirectRelayMissing));
+    }
     set(DirCopyAiBtn, T(dirAiCopied ? tv::i18n::Key::AiCopiedBtn : tv::i18n::Key::AiCopyBtn));
     set(DirCopyBtn, T(directCopied ? tv::i18n::Key::BtnCopied : tv::i18n::Key::BtnCopyLink));
     if (dirAiCopied != c.dirAiCopied) {
@@ -550,6 +583,10 @@ void render(bool forceLayout) {
     showIfChanged(DirToggle, showDirect);
     showIfChanged(DirCopyAiBtn, showDirect && hasDirectErr);
     showIfChanged(DirPortPill, showDirect);
+    showIfChanged(DirIdLabel, showDirect && showExpanded);
+    showIfChanged(DirIdValue, showDirect && showExpanded);
+    showIfChanged(DirIdCopyBtn, showDirect && showExpanded && !directIdInfo.id.empty());
+    showIfChanged(DirConnectBtn, showDirect);
     showIfChanged(DirAddrCombo, showExpanded && !model.directAddresses.empty());
     showIfChanged(NoInterface, showExpanded && model.directAddresses.empty());
     showIfChanged(DirCopyBtn, showExpanded);
@@ -559,6 +596,8 @@ void render(bool forceLayout) {
     enableIfChanged(DirToggle, model.reachable);
     enableIfChanged(DirCopyAiBtn, showDirect && hasDirectErr);
     enableIfChanged(DirPortPill, model.reachable);
+    enableIfChanged(DirIdCopyBtn, showExpanded && !directIdInfo.id.empty());
+    enableIfChanged(DirConnectBtn, showDirect);
     enableIfChanged(DirCopyBtn, showExpanded && !share.empty());
     enableIfChanged(DirResetBtn, showExpanded && model.reachable);
     enableIfChanged(DirQrBtn, showExpanded && directQr.has_value());
@@ -678,6 +717,9 @@ void render(bool forceLayout) {
 }
 
 void apply(Snapshot next) {
+    // Re-read the Technic Direct connector config (cheap, ~100 B file) so the
+    // displayed machine ID / relay follows connector updates.
+    refreshDirectIdInfo();
     if (directToggleInFlight || desiredDirectEnabled.has_value()) {
         next.directEnabled = desiredDirectEnabled.value_or(model.directEnabled);
     }

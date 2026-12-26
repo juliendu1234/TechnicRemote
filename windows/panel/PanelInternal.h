@@ -42,7 +42,12 @@ using Microsoft::WRL::ComPtr;
 
 constexpr wchar_t mainClass[] = L"Technic Remote.NativePanel";
 constexpr wchar_t portClass[] = L"Technic Remote.PortPopover";
+constexpr wchar_t directIdClass[] = L"Technic Remote.DirectIdPopover";
 constexpr wchar_t vddClass[] = L"Technic Remote.VddDialog";
+
+// Disambiguated alphabet for unique machine IDs (shared with
+// technic-direct/connector.mjs) — no 0/O/1/I/8/B look-alikes.
+constexpr wchar_t kDirectIdAlphabet[] = L"ACDEFGHJKLMNPQRSTUVWXYZ2345679";
 
 
 constexpr UINT fetched = WM_APP + 1, discovered = WM_APP + 2, serviceDone = WM_APP + 3, directDone = WM_APP + 4,
@@ -72,10 +77,27 @@ enum ID {
     TsCopyAiBtn = 32,
     DirCopyAiBtn = 33,
     TsGetTailscale = 34,
+    DirIdValue = 35,
+    DirIdCopyBtn = 36,
+    DirConnectBtn = 37,
     StatusLabel, SectionLabel, HostLabel, HintLabel, DirectTitle, DirectSubtitle, NoInterface,
     PeersTitle, EmptyLabel, FirstPeer
 };
 enum PortPopID { PortEdit = 151, PortApply = 152 };
+enum DirectIdPopID { DirectIdEdit = 161, DirectIdApply = 162 };
+
+// Technic Direct unique machine ID (TIC-XXXXXX), read from the connector
+// config file %USERPROFILE%\\.technic-remote\\direct.json.
+struct DirectIdInfo {
+    std::wstring id;          // "TIC-XXXXXX" (empty when unavailable)
+    std::wstring relay;       // control endpoint "host:port"
+    std::wstring relayPublic; // optional public viewer base URL, e.g. https://relay.example.com
+    bool tls = false;
+    bool configured = false;  // true when a relay endpoint is present
+};
+extern DirectIdInfo directIdInfo;
+void refreshDirectIdInfo();
+std::wstring directViewerUrlFor(const std::wstring &remoteId);
 enum VddID { VddInstall = 301, VddCancel = 302 };
 
 enum class ShareTab { Tailscale, Direct };
@@ -122,6 +144,11 @@ struct DialogState {
     std::wstring portHintText;
     bool portHintError = false;
     bool portApplying = false;
+
+    HWND directIdWindow = nullptr, directIdEdit = nullptr, directIdApplyBtn = nullptr;
+    HFONT directIdMonoFont = nullptr;
+    std::wstring directIdHintText;
+    bool directIdHintError = false;
 
     std::optional<tv::updater::UpdateInfo> activeUpdateInfo;
     std::string activeUpdateCurrentVer;
@@ -197,6 +224,9 @@ UINT showPopupMenu(HWND owner, int screenX, int screenY, const std::vector<Popup
 LRESULT CALLBACK portProc(HWND w, UINT msg, WPARAM a, LPARAM b);
 void openPortPopover();
 void applyPortFromPopover();
+LRESULT CALLBACK directIdProc(HWND w, UINT msg, WPARAM a, LPARAM b);
+void openDirectIdPopover();
+void applyDirectIdFromPopover();
 LRESULT CALLBACK vddProc(HWND w, UINT msg, WPARAM a, LPARAM b);
 void openVddDialog();
 void startUpdateCheck(bool manual);

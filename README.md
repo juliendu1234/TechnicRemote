@@ -69,8 +69,8 @@ Or, if you prefer the traditional way:
 | Platform | Download |
 | :--- | :--- |
 | **Windows** · 10 / 11 (x64) | [Installer .exe](https://github.com/QuadLife/TechnicRemote/releases/download/v2.0.0/Technic.Remote-2.0.0-windows-x64-setup.exe) (0.60 MB) · [Portable .zip](https://github.com/QuadLife/TechnicRemote/releases/download/v2.0.0/Technic.Remote-2.0.0-windows-x64.zip) (0.70 MB) · [Separate binaries](https://github.com/QuadLife/TechnicRemote/releases/download/v2.0.0/Technic.Remote-2.0.0-windows-x64-binaries.zip) — built by GitHub Actions, unsigned (SmartScreen: "More info" → "Run anyway") |
-| **macOS** · 14.0+ (Apple Silicon) | No prebuilt `.dmg` in this fork yet — build from source with `./macos/build.sh` |
-| **Linux** · Wayland ([Support Matrix](linux/README.md)) | No prebuilt package in this fork yet — build with `linux/packaging/deb/build-deb.sh` (Debian/Ubuntu) or `makepkg` on `linux/packaging/arch/PKGBUILD` |
+| **macOS** · 14.0+ (Apple Silicon) | Prebuilt `.dmg` / `.zip` / `.tar.xz` attached to this fork's GitHub Releases (ad-hoc codesign, not notarized — right-click → Open on first launch). To build from source: `./macos/build.sh` |
+| **Linux** · Wayland ([Support Matrix](linux/README.md)) | Prebuilt `.deb` (amd64 / arm64) and Arch `.pkg.tar.zst` attached to this fork's GitHub Releases. To build from source: `linux/packaging/deb/build-deb.sh` (Debian/Ubuntu) or `makepkg` on `linux/packaging/arch/PKGBUILD` |
 
 1. **Install the host** on the machine you want to control - on macOS, drag **Technic Remote.app** to `/Applications` and grant **Screen Recording** & **Accessibility**; on Windows, run the single-file installer (see [windows/README.md](windows/README.md)); on Linux (Wayland), install the `.pkg.tar.zst` or `.deb` package and enable `technic-remote-host.service` (see [linux/README.md](linux/README.md) for the full support matrix).
 2. **Enable HTTPS Certificates** in your [Tailscale Admin Console](https://login.tailscale.com/admin/dns) - or switch Technic Remote to **LAN / VPN** mode for local networks, Headscale, NetBird, ZeroTier, or custom WireGuard.

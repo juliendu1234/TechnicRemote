@@ -14,6 +14,7 @@
  * Utilisation :
  *   node connector.mjs [--relay relay.technic.example:8444] [--id TIC-XXXXXX]
  *                      [--token JETON] [--local-port 7444] [--tls]
+ *                      [--relay-public https://relay.technic.example]
  *                      [--config chemin.json]
  *
  * La configuration (ID, jeton, relais) est persistée dans
@@ -53,7 +54,7 @@ function generateId() {
   return `TIC-${id}`;
 }
 
-let cfg = { id: '', token: '', relay: '', localPort: 7444, tls: false };
+let cfg = { id: '', token: '', relay: '', relayPublic: '', localPort: 7444, tls: false };
 try {
   cfg = { ...cfg, ...JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')) };
 } catch {
@@ -61,6 +62,9 @@ try {
 }
 
 cfg.relay = argValue('relay', process.env.TECHNIC_DIRECT_RELAY || cfg.relay || '');
+// Public viewer base URL of the relay (e.g. https://relay.example.com). Optional:
+// the Technic Remote app derives it from the control endpoint when absent.
+cfg.relayPublic = argValue('relay-public', process.env.TECHNIC_DIRECT_RELAY_PUBLIC || cfg.relayPublic || '');
 cfg.id = (argValue('id', cfg.id) || '').toUpperCase();
 cfg.token = argValue('token', process.env.TECHNIC_DIRECT_TOKEN || cfg.token || '');
 cfg.localPort = parseInt(argValue('local-port', String(cfg.localPort || 7444)), 10);

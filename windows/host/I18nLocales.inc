@@ -86,7 +86,14 @@ constexpr char kZhHansBlob[] =
     "刚刚\0"
     "{n} 分钟前\0"
     "{n} 小时前\0"
-    "{n} 天前\0";
+    "{n} 天前\0"
+    "你的 ID\0"
+    "复制\0"
+    "通过 ID 连接…\0"
+    "通过 ID 连接\0"
+    "输入远程电脑上显示的 ID（TIC-XXXXXX）。\0"
+    "ID 无效。正确格式：TIC-XXXXXX。\0"
+    "尚未配置 Technic Direct 中继。请用 --relay 启动连接器以启用 ID 连接。\0";
 
 
 constexpr char kZhHantBlob[] =
@@ -177,7 +184,14 @@ constexpr char kZhHantBlob[] =
     "剛剛\0"
     "{n} 分鐘前\0"
     "{n} 小時前\0"
-    "{n} 天前\0";
+    "{n} 天前\0"
+    "你的 ID\0"
+    "複製\0"
+    "透過 ID 連線…\0"
+    "透過 ID 連線\0"
+    "輸入遠端電腦上顯示的 ID（TIC-XXXXXX）。\0"
+    "ID 無效。正確格式：TIC-XXXXXX。\0"
+    "尚未設定 Technic Direct 中繼。請用 --relay 啟動連接器以啟用 ID 連線。\0";
 
 
 constexpr char kJaBlob[] =
@@ -268,7 +282,14 @@ constexpr char kJaBlob[] =
     "たった今\0"
     "{n}分前\0"
     "{n}時間前\0"
-    "{n}日前\0";
+    "{n}日前\0"
+    "あなたの ID\0"
+    "コピー\0"
+    "ID で接続…\0"
+    "ID で接続\0"
+    "リモート PC に表示されている ID（TIC-XXXXXX）を入力してください。\0"
+    "ID が無効です。形式：TIC-XXXXXX。\0"
+    "Technic Direct リレーが未設定です。--relay を付けてコネクタを起動すると ID 接続が有効になります。\0";
 
 
 constexpr char kKoBlob[] =
@@ -359,7 +380,14 @@ constexpr char kKoBlob[] =
     "방금 전\0"
     "{n}분 전\0"
     "{n}시간 전\0"
-    "{n}일 전\0";
+    "{n}일 전\0"
+    "내 ID\0"
+    "복사\0"
+    "ID로 연결…\0"
+    "ID로 연결\0"
+    "원격 PC에 표시된 ID(TIC-XXXXXX)를 입력하세요.\0"
+    "잘못된 ID입니다. 형식: TIC-XXXXXX.\0"
+    "Technic Direct 릴레이가 구성되지 않았습니다. --relay 옵션으로 커넥터를 시작하면 ID 연결이 활성화됩니다.\0";
 
 
 constexpr char kDeBlob[] =
@@ -450,7 +478,14 @@ constexpr char kDeBlob[] =
     "gerade eben\0"
     "vor {n} Min.\0"
     "vor {n} Std.\0"
-    "vor {n} T.\0";
+    "vor {n} T.\0"
+    "Ihre ID\0"
+    "Kopieren\0"
+    "Mit ID verbinden…\0"
+    "Verbindung per ID\0"
+    "Geben Sie die ID ein, die auf dem entfernten Computer angezeigt wird (TIC-XXXXXX).\0"
+    "Ungültige ID. Erwartetes Format: TIC-XXXXXX.\0"
+    "Technic-Direct-Relais ist nicht konfiguriert. Starten Sie den Konnektor mit --relay, um die Verbindung per ID zu aktivieren.\0";
 
 
 constexpr char kFrBlob[] =
@@ -541,7 +576,14 @@ constexpr char kFrBlob[] =
     "à l’instant\0"
     "il y a {n} min\0"
     "il y a {n} h\0"
-    "il y a {n} j\0";
+    "il y a {n} j\0"
+    "Votre ID\0"
+    "Copier\0"
+    "Se connecter à un ID…\0"
+    "Connexion par ID\0"
+    "Saisissez l’ID affiché sur l’ordinateur distant (TIC-XXXXXX).\0"
+    "ID invalide. Format attendu : TIC-XXXXXX.\0"
+    "Le relais Technic Direct n’est pas configuré. Lancez le connecteur avec --relay pour activer la connexion par ID.\0";
 
 
 constexpr char kEsBlob[] =
@@ -632,7 +674,14 @@ constexpr char kEsBlob[] =
     "ahora mismo\0"
     "hace {n} min\0"
     "hace {n} h\0"
-    "hace {n} d\0";
+    "hace {n} d\0"
+    "Su ID\0"
+    "Copiar\0"
+    "Conectar con un ID…\0"
+    "Conexión por ID\0"
+    "Introduce el ID mostrado en el equipo remoto (TIC-XXXXXX).\0"
+    "ID no válido. Formato esperado: TIC-XXXXXX.\0"
+    "El relé de Technic Direct no está configurado. Inicie el conector con --relay para habilitar la conexión por ID.\0";
 
 
 constexpr char kPtBlob[] =
@@ -723,4 +772,11 @@ constexpr char kPtBlob[] =
     "agora\0"
     "há {n} min\0"
     "há {n} h\0"
-    "há {n} d\0";
+    "há {n} d\0"
+    "Seu ID\0"
+    "Copiar\0"
+    "Conectar a um ID…\0"
+    "Conexão por ID\0"
+    "Digite o ID exibido no computador remoto (TIC-XXXXXX).\0"
+    "ID inválido. Formato esperado: TIC-XXXXXX.\0"
+    "O relay do Technic Direct não está configurado. Inicie o conector com --relay para habilitar a conexão por ID.\0";

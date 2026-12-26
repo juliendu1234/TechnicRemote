@@ -227,6 +227,8 @@ void copyTextToClipboard(const std::wstring &text, UINT timerId, UINT durationMs
                         tsAiCopied = true;
                     if (timerId == 13)
                         dirAiCopied = true;
+                    if (timerId == 15)
+                        directIdCopied = true;
                     if (timerId) {
                         SetTimer(window, timerId, durationMs, nullptr);
                         render();
@@ -566,6 +568,8 @@ void activate(int id) {
             saveShareTab(shareTab);
             if (portWindow)
                 DestroyWindow(portWindow);
+            if (directIdWindow)
+                DestroyWindow(directIdWindow);
             render();
         }
         return;
@@ -601,6 +605,14 @@ void activate(int id) {
         auto doc = tv::MutJsonDoc::object();
         doc.root().set("rotateToken", true);
         sendDirectAction(doc.dump());
+        return;
+    }
+    case DirIdCopyBtn: {
+        copyTextToClipboard(directIdInfo.id, 15);
+        return;
+    }
+    case DirConnectBtn: {
+        openDirectIdPopover();
         return;
     }
     case Login: {

@@ -126,6 +126,15 @@ enum class Key {
     TimeHourAgoFmt,
     TimeDayAgoFmt,
 
+    // Technic Direct unique ID (TIC-XXXXXX) & connect-by-ID
+    DirectIdLabel,
+    DirectCopyIdBtn,
+    DirectConnectBtn,
+    DirectConnectPopoverTitle,
+    DirectIdHint,
+    DirectInvalidId,
+    DirectRelayMissing,
+
     // English-only technical errors (non-English tables omit these and fall back to kEn)
     DirectStatusNoInterface,
     DevicesLoadFailed,
