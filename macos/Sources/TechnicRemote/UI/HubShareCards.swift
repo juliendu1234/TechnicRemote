@@ -575,6 +575,11 @@ final class DirectShareCard: NSObject {
             field.font = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
             field.translatesAutoresizingMaskIntoConstraints = false
             field.heightAnchor.constraint(equalToConstant: 30).isActive = true
+            // Placeholder text inflates the intrinsic width and would widen the
+            // whole window: pin the width and let long text scroll instead.
+            field.widthAnchor.constraint(equalToConstant: 200).isActive = true
+            field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            field.setContentHuggingPriority(.defaultLow, for: .horizontal)
             field.lineBreakMode = .byClipping
             field.usesSingleLineMode = true
             field.cell?.isScrollable = true
