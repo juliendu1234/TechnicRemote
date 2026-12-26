@@ -80,7 +80,7 @@ enum ID {
     DirIdValue = 35,
     DirIdCopyBtn = 36,
     DirConnectBtn = 37,
-    StatusLabel, SectionLabel, HostLabel, HintLabel, DirectTitle, DirectSubtitle, NoInterface,
+    StatusLabel, SectionLabel, HostLabel, HintLabel, DirectTitle, DirectSubtitle, NoInterface, DirIdLabel,
     PeersTitle, EmptyLabel, FirstPeer
 };
 enum PortPopID { PortEdit = 151, PortApply = 152 };
@@ -96,6 +96,7 @@ struct DirectIdInfo {
     bool configured = false;  // true when a relay endpoint is present
 };
 extern DirectIdInfo directIdInfo;
+extern bool directIdLoaded;
 void refreshDirectIdInfo();
 std::wstring directViewerUrlFor(const std::wstring &remoteId);
 enum VddID { VddInstall = 301, VddCancel = 302 };
