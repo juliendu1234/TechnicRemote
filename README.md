@@ -85,8 +85,8 @@ le client n'est pas sur votre réseau, n'a ni Tailscale ni VPN, et vous n'ouvrez
 aucun port sur sa box.
 
 1. **Chez le client** : le mode Direct de l'hôte est actif (`technic-remote direct on`) et le connecteur
-   `node technic-direct/connector.mjs --relay <relais>:8444 --tls` ouvre une connexion **sortante**
-   vers votre relais. La machine reçoit un **ID unique** (`TIC-XXXXXX`), conservé après redémarrage.
+   `node technic-direct/connector.mjs` (relais officiel hardcodé : assistance.technic-informatique.fr:8447) ouvre une connexion **sortante**
+   vers votre relais. La machine reçoit un **ID unique** (10 chiffres), conservé après redémarrage.
 2. **Chez le technicien** : ouvrez la page du relais, saisissez l'ID du client, la session s'ouvre
    dans le navigateur - l'interface web et la signalisation WebRTC traversent le relais,
    le flux d'écran reste en **pair-à-pair** (adresse publique obtenue via STUN, candidat `srflx`).

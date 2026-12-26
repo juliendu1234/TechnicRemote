@@ -23,9 +23,10 @@ enum DirectIDConfig {
 
     static let idAlphabet = Array("ACDEFGHJKLMNPQRSTUVWXYZ2345679")
     static let idAlphabetSet = Set("ACDEFGHJKLMNPQRSTUVWXYZ2345679")
-    static let defaultRelayFromBundle: String = {
-        Bundle.main.object(forInfoDictionaryKey: "TechnicDirectDefaultRelay") as? String ?? ""
-    }()
+    // Official Technic Direct relay, hardcoded — no relay field in the UI.
+    // Control channel on :8447, public viewer on :8446.
+    static let officialRelay = "assistance.technic-informatique.fr:8447"
+    static let officialRelayPublic = "http://assistance.technic-informatique.fr:8446"
 
     static var configURL: URL {
         FileManager.default.homeDirectoryForCurrentUser
@@ -58,16 +59,14 @@ enum DirectIDConfig {
         }
 
         if !info.configured {
-            let fallback = defaultRelayFromBundle.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !fallback.isEmpty, let parsed = parseRelaySpec(fallback) {
-                info.relay = parsed.relay
-                info.relayPublic = parsed.relayPublic
-                info.tls = parsed.tls
-                info.fromDefaultRelay = true
-                if fileExists || !info.token.isEmpty {
-                    // Persist the default so the connector picks it up too.
-                    write(info)
-                }
+            // Official relay, hardcoded. Persist it so the connector picks it
+            // up too.
+            info.relay = officialRelay
+            info.relayPublic = officialRelayPublic
+            info.tls = false
+            info.fromDefaultRelay = true
+            if fileExists || !info.token.isEmpty {
+                write(info)
             }
         }
         return info
@@ -107,8 +106,9 @@ enum DirectIDConfig {
             let (host, port) = splitRelay(info.relay)
             guard !host.isEmpty else { return nil }
             let scheme = info.tls ? "https" : "http"
-            // Heuristic: default control port 8444 pairs with public 8443.
-            let publicPort = port == 443 ? 443 : (port == 8444 ? 8443 : port)
+            // Heuristic: control port 8447 pairs with public 8446 (legacy
+            // upstream pair 8444 -> 8443 kept for old configs).
+            let publicPort = port == 443 ? 443 : (port == 8447 ? 8446 : (port == 8444 ? 8443 : port))
             base = publicPort > 0 ? "\(scheme)://\(host):\(publicPort)" : "\(scheme)://\(host)"
         }
         while base.hasSuffix("/") { base.removeLast() }
@@ -116,12 +116,15 @@ enum DirectIDConfig {
     }
 
     /// Normalizes a typed ID (strips spaces/dashes, uppercases, accepts the
-    /// TIC- prefix). Returns the 6-character body, or nil when invalid.
+    /// legacy TIC- prefix). Returns the full canonical ID — a run of 10
+    /// digits, or the legacy `TIC-XXXXXX` form — or nil when invalid.
     static func normalizeID(_ raw: String) -> String? {
         var body = raw.uppercased().filter { $0 != " " && $0 != "-" && $0 != "\t" }
-        if body.count == 9 && body.hasPrefix("TIC") { body.removeFirst(3) }
-        guard body.count == 6, body.allSatisfy({ idAlphabetSet.contains($0) }) else { return nil }
-        return body
+        if body.count == 9 && body.hasPrefix("TIC") { body = "TIC-" + body.dropFirst(3) }
+        if body.count == 10, body.allSatisfy({ $0.isNumber }) { return body }
+        if body.count == 10, body.hasPrefix("TIC-"),
+           body.dropFirst(4).allSatisfy({ idAlphabetSet.contains($0) }) { return body }
+        return nil
     }
 
     /// True when the typed relay spec is actually a machine ID (TIC-XXXXXX)
@@ -245,13 +248,13 @@ enum DirectIDConfig {
     }
 
     static func generateID() -> String {
-        var id = "TIC-"
-        for _ in 0..<6 {
+        var id = ""
+        for _ in 0..<10 {
             var byte: UInt8 = 0
             if SecRandomCopyBytes(kSecRandomDefault, 1, &byte) != errSecSuccess {
                 byte = UInt8.random(in: 0...255)
             }
-            id.append(idAlphabet[Int(byte) % idAlphabet.count])
+            id.append(String(Int(byte) % 10))
         }
         return id
     }

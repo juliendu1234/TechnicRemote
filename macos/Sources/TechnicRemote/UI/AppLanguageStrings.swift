@@ -206,13 +206,13 @@ extension AppLanguage {
         Your ID
         Copy
         Connect to an ID…
-        Enter the ID shown on the remote computer (TIC-XXXXXX).
-        Invalid ID. Expected format: TIC-XXXXXX.
+        Enter the 10-digit ID shown on the remote computer.
+        Invalid ID. Expected 10 digits.
         Technic Direct relay isn’t configured. Enter it below to enable connection by ID.
-        Relay (host:8444 or https://assistance.example.com)
+        Relay (host:8447 or https://assistance.example.com)
         That looks like a machine ID, not a relay address. Enter the address of your Technic Direct relay server (e.g. assistance.example.com).
         Relay “{host}” not found. Check the relay address and your internet connection.
-        Relay “{host}” unreachable (port {port}). Check that the relay server is running and that ports 8443/8444 are open.
+        Relay “{host}” unreachable (port {port}). Check that the relay server is running and that ports 8446/8447 are open.
         Checking the relay…
         """),
         ("zh-Hans", """
@@ -292,13 +292,13 @@ extension AppLanguage {
         你的 ID
         复制
         通过 ID 连接…
-        输入远程电脑上显示的 ID（TIC-XXXXXX）。
-        ID 无效。正确格式：TIC-XXXXXX。
+        输入远程电脑上显示的 10 位数字 ID。
+        ID 无效。需为 10 位数字。
         尚未配置 Technic Direct 中继。请在下方填写以启用 ID 连接。
-        中继（host:8444 或 https://assistance.example.com）
+        中继（host:8447 或 https://assistance.example.com）
         这看起来是机器 ID 而不是中继地址。请填写 Technic Direct 中继服务器的地址（如 assistance.example.com）。
         找不到中继“{host}”。请检查中继地址和网络连接。
-        中继“{host}”无法连接（端口 {port}）。请确认中继服务器正在运行，且 8443/8444 端口已开放。
+        中继“{host}”无法连接（端口 {port}）。请确认中继服务器正在运行，且 8446/8447 端口已开放。
         正在检查中继…
         """),
         ("zh-Hant", """
@@ -378,13 +378,13 @@ extension AppLanguage {
         你的 ID
         複製
         透過 ID 連線…
-        輸入遠端電腦上顯示的 ID（TIC-XXXXXX）。
-        ID 無效。正確格式：TIC-XXXXXX。
+        輸入遠端電腦上顯示的 10 位數字 ID。
+        ID 無效。需為 10 位數字。
         尚未設定 Technic Direct 中繼。請在下方填寫以啟用 ID 連線。
-        中繼（host:8444 或 https://assistance.example.com）
+        中繼（host:8447 或 https://assistance.example.com）
         這看起來是機器 ID 而非中繼位址。請填寫 Technic Direct 中繼伺服器的位址（如 assistance.example.com）。
         找不到中繼「{host}」。請檢查中繼位址與網路連線。
-        中繼「{host}」無法連線（連接埠 {port}）。請確認中繼伺服器正在執行，且連接埠 8443/8444 已開啟。
+        中繼「{host}」無法連線（連接埠 {port}）。請確認中繼伺服器正在執行，且連接埠 8446/8447 已開啟。
         正在檢查中繼…
         """),
         ("ja", """
@@ -464,13 +464,13 @@ extension AppLanguage {
         あなたの ID
         コピー
         ID で接続…
-        リモート PC に表示されている ID（TIC-XXXXXX）を入力してください。
-        ID が無効です。形式：TIC-XXXXXX。
+        リモート PC に表示されている 10 桁の ID を入力してください。
+        ID が無効です。10 桁の数字を入力してください。
         Technic Direct リレーが未設定です。下に入力すると ID 接続が有効になります。
-        リレー（host:8444 または https://assistance.example.com）
+        リレー（host:8447 または https://assistance.example.com）
         これはリレーアドレスではなくマシン ID のようです。Technic Direct リレーサーバーのアドレス（例：assistance.example.com）を入力してください。
         リレー「{host}」が見つかりません。リレーのアドレスとインターネット接続を確認してください。
-        リレー「{host}」に接続できません（ポート {port}）。リレーサーバーが稼働中でポート 8443/8444 が開放されているか確認してください。
+        リレー「{host}」に接続できません（ポート {port}）。リレーサーバーが稼働中でポート 8446/8447 が開放されているか確認してください。
         リレーを確認中…
         """),
         ("ko", """
@@ -550,13 +550,13 @@ extension AppLanguage {
         내 ID
         복사
         ID로 연결…
-        원격 PC에 표시된 ID(TIC-XXXXXX)를 입력하세요.
-        잘못된 ID입니다. 형식: TIC-XXXXXX.
+        원격 PC에 표시된 10자리 ID를 입력하세요.
+        잘못된 ID입니다. 10자리 숫자를 입력하세요.
         Technic Direct 릴레이가 구성되지 않았습니다. 아래에 입력하면 ID 연결이 활성화됩니다.
-        릴레이(host:8444 또는 https://assistance.example.com)
+        릴레이(host:8447 또는 https://assistance.example.com)
         중계 주소가 아닌 머신 ID로 보입니다. Technic Direct 중계 서버 주소(예: assistance.example.com)를 입력하세요.
         릴레이 “{host}”를 찾을 수 없습니다. 릴레이 주소와 인터넷 연결을 확인하세요.
-        릴레이 “{host}”에 연결할 수 없습니다(포트 {port}). 중계 서버가 실행 중이고 8443/8444 포트가 열려 있는지 확인하세요.
+        릴레이 “{host}”에 연결할 수 없습니다(포트 {port}). 중계 서버가 실행 중이고 8446/8447 포트가 열려 있는지 확인하세요.
         릴레이 확인 중…
         """),
         ("de", """
@@ -636,13 +636,13 @@ extension AppLanguage {
         Ihre ID
         Kopieren
         Mit ID verbinden…
-        Geben Sie die ID ein, die auf dem entfernten Computer angezeigt wird (TIC-XXXXXX).
-        Ungültige ID. Erwartetes Format: TIC-XXXXXX.
+        Geben Sie die 10-stellige ID ein, die auf dem entfernten Computer angezeigt wird.
+        Ungültige ID. 10 Ziffern erwartet.
         Technic-Direct-Relais ist nicht konfiguriert. Unten eingeben, um die Verbindung per ID zu aktivieren.
-        Relais (host:8444 oder https://assistance.example.com)
+        Relais (host:8447 oder https://assistance.example.com)
         Das sieht nach einer Geräte-ID und nicht nach einer Relay-Adresse aus. Bitte die Adresse des Technic-Direct-Relay-Servers eingeben (z. B. assistance.example.com).
         Relay „{host}“ nicht gefunden. Bitte Relay-Adresse und Internetverbindung prüfen.
-        Relay „{host}“ nicht erreichbar (Port {port}). Bitte prüfen, ob der Relay-Server läuft und die Ports 8443/8444 offen sind.
+        Relay „{host}“ nicht erreichbar (Port {port}). Bitte prüfen, ob der Relay-Server läuft und die Ports 8446/8447 offen sind.
         Relay wird geprüft…
         """),
         ("fr", """
@@ -722,13 +722,13 @@ extension AppLanguage {
         Votre ID
         Copier
         Se connecter à un ID…
-        Saisissez l’ID affiché sur l’ordinateur distant (TIC-XXXXXX).
-        ID invalide. Format attendu : TIC-XXXXXX.
+        Saisissez l’ID à 10 chiffres affiché sur l’ordinateur distant.
+        ID invalide. 10 chiffres attendus.
         Le relais Technic Direct n’est pas configuré. Renseignez-le ci-dessous pour activer la connexion par ID.
-        Relais (host:8444 ou https://assistance.example.com)
+        Relais (host:8447 ou https://assistance.example.com)
         Cela ressemble à un ID de machine, pas à une adresse de relais. Saisissez l’adresse du serveur relais Technic Direct (ex. assistance.example.com).
         Relais « {host} » introuvable. Vérifiez l’adresse du relais et votre connexion Internet.
-        Relais « {host} » injoignable (port {port}). Vérifiez que le serveur relais fonctionne et que les ports 8443/8444 sont ouverts.
+        Relais « {host} » injoignable (port {port}). Vérifiez que le serveur relais fonctionne et que les ports 8446/8447 sont ouverts.
         Vérification du relais…
         """),
         ("es", """
@@ -808,13 +808,13 @@ extension AppLanguage {
         Su ID
         Copiar
         Conectar con un ID…
-        Introduce el ID mostrado en el equipo remoto (TIC-XXXXXX).
-        ID no válido. Formato esperado: TIC-XXXXXX.
+        Introduce el ID de 10 dígitos mostrado en el equipo remoto.
+        ID no válido. Se esperan 10 dígitos.
         El relé de Technic Direct no está configurado. Rellénelo abajo para habilitar la conexión por ID.
-        Relé (host:8444 o https://assistance.example.com)
+        Relé (host:8447 o https://assistance.example.com)
         Eso parece un ID de equipo, no una dirección de relé. Introduzca la dirección del servidor relé de Technic Direct (p. ej. assistance.example.com).
         No se encontró el relé «{host}». Compruebe la dirección del relé y su conexión a Internet.
-        El relé «{host}» no responde (puerto {port}). Compruebe que el servidor relé esté en funcionamiento y que los puertos 8443/8444 estén abiertos.
+        El relé «{host}» no responde (puerto {port}). Compruebe que el servidor relé esté en funcionamiento y que los puertos 8446/8447 estén abiertos.
         Comprobando el relé…
         """),
         ("pt", """
@@ -894,13 +894,13 @@ extension AppLanguage {
         Seu ID
         Copiar
         Conectar a um ID…
-        Digite o ID exibido no computador remoto (TIC-XXXXXX).
-        ID inválido. Formato esperado: TIC-XXXXXX.
+        Digite o ID de 10 dígitos exibido no computador remoto.
+        ID inválido. São esperados 10 dígitos.
         O relay do Technic Direct não está configurado. Preencha abaixo para habilitar a conexão por ID.
-        Relay (host:8444 ou https://assistance.example.com)
+        Relay (host:8447 ou https://assistance.example.com)
         Isto parece um ID de máquina, não um endereço de relay. Introduza o endereço do servidor relay do Technic Direct (ex. assistance.example.com).
         Relay “{host}” não encontrado. Verifique o endereço do relay e a sua ligação à Internet.
-        Relay “{host}” inacessível (porta {port}). Verifique se o servidor relay está em execução e se as portas 8443/8444 estão abertas.
+        Relay “{host}” inacessível (porta {port}). Verifique se o servidor relay está em execução e se as portas 8446/8447 estão abertas.
         A verificar o relay…
         """),
     ]

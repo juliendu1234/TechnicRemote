@@ -107,6 +107,10 @@ fi
 
 install -Dm644 "${SOURCE_DIR}/linux/packaging/technic-remote-host.service" \
     "${STAGE_DIR}/usr/lib/systemd/user/technic-remote-host.service"
+install -Dm644 "${SOURCE_DIR}/linux/packaging/technic-remote-host-watcher.service" \
+    "${STAGE_DIR}/usr/lib/systemd/user/technic-remote-host-watcher.service"
+install -Dm644 "${SOURCE_DIR}/linux/packaging/technic-remote-host-watcher.timer" \
+    "${STAGE_DIR}/usr/lib/systemd/user/technic-remote-host-watcher.timer"
 install -Dm755 "${SOURCE_DIR}/linux/packaging/waybar-technic-remote.sh" \
     "${STAGE_DIR}/usr/share/technic-remote/waybar-technic-remote.sh"
 install -Dm644 "${SOURCE_DIR}/linux/packaging/technic-remote.desktop" \
@@ -195,6 +199,20 @@ if [ "$1" = "configure" ]; then
     fi
     if command -v gtk-update-icon-cache >/dev/null 2>&1; then
         gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true
+    fi
+    # Resilience: arm the watcher timer for every user with a running session,
+    # so a cleanup tool that stops the host gets it restarted within a minute.
+    if command -v loginctl >/dev/null 2>&1; then
+        for uid in $(loginctl list-users --no-legend 2>/dev/null | awk '{print $1}'); do
+            USER_DIR="/run/user/$uid"
+            [ -d "$USER_DIR" ] || continue
+            RUNUSER_BIN="$(command -v runuser || true)"
+            U_NAME="$(id -un "$uid" 2>/dev/null)" || continue
+            if [ -n "$RUNUSER_BIN" ]; then
+                XDG_RUNTIME_DIR="$USER_DIR" runuser -u "$U_NAME" -- systemctl --user daemon-reload || true
+                XDG_RUNTIME_DIR="$USER_DIR" runuser -u "$U_NAME" -- systemctl --user enable --now technic-remote-host-watcher.timer || true
+            fi
+        done
     fi
 fi
 EOF

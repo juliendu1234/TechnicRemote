@@ -1,5 +1,6 @@
 #include "HostInternal.h"
 #include "DisplayModes.h"
+#include "Privacy.h"
 #include "media/DesktopSync.h"
 #include "Service.h"
 #include "VirtualDisplay.h"
@@ -709,6 +710,36 @@ void registerCommonRoutes(http::Server& srv, bool isDirect, HostState& state) {
     });
     srv.Get("/api/displays/{id}/modes",displayModeRoute);
     srv.Post("/api/displays/{id}/mode",displayModeRoute);
+    // Privacy modes (photo / black overlay) — viewer toolbar toggles.
+    srv.Get("/api/privacy", [&](const Req&, Res& res) {
+        auto out = MutJsonDoc::object();
+        out.root().set("photo", privacy::photoActive());
+        out.root().set("black", privacy::blackActive());
+        reply(res, out);
+    });
+    srv.Post("/api/privacy", [&](const Req& r, Res& res) {
+        auto bodyDoc = parseBody(r.body);
+        if (!bodyDoc || !bodyDoc.root().isObject()) {
+            return replyError(res, "Invalid JSON body.", 400);
+        }
+        auto body = bodyDoc.root();
+        std::string mode = body.str("mode");
+        const bool enable = body.boolean("enable", false);
+        std::string err;
+        bool ok = false;
+        if (mode == "photo") {
+            ok = privacy::setPhotoMode(enable, &err);
+        } else if (mode == "black") {
+            ok = privacy::setBlackMode(enable, &err);
+        } else {
+            return replyError(res, "Unknown privacy mode (expected photo|black).", 400);
+        }
+        if (!ok) return replyError(res, err.empty() ? "Privacy mode request failed." : err, 500);
+        auto out = MutJsonDoc::object();
+        out.root().set("mode", mode);
+        out.root().set("active", enable);
+        reply(res, out);
+    });
     registerSessionRoutes(srv, isDirect, state);
     srv.Get("/icon-180.png", [web](const Req&, Res& res){
         if (res.file(fs::join(web, L"icon-180.png"), "image/png")) return;

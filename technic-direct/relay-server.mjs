@@ -13,7 +13,7 @@
  * Sans dépendance npm — uniquement des modules Node intégrés (node >= 18).
  *
  * Utilisation :
- *   node relay-server.mjs [--public-port 8443] [--control-port 8444]
+ *   node relay-server.mjs [--public-port 8446] [--control-port 8447]
  *                         [--cert fullchain.pem] [--key privkey.pem]
  *                         [--host-token SECRET]        # inscrit les hôtes avec ce jeton
  *                         [--logo logo.png]
@@ -49,8 +49,8 @@ function argBool(name) {
   return args.includes(`--${name}`);
 }
 
-const PUBLIC_PORT = parseInt(argValue('public-port', process.env.TECHNIC_RELAY_PUBLIC_PORT || '8443'), 10);
-const CONTROL_PORT = parseInt(argValue('control-port', process.env.TECHNIC_RELAY_CONTROL_PORT || '8444'), 10);
+const PUBLIC_PORT = parseInt(argValue('public-port', process.env.TECHNIC_RELAY_PUBLIC_PORT || '8446'), 10);
+const CONTROL_PORT = parseInt(argValue('control-port', process.env.TECHNIC_RELAY_CONTROL_PORT || '8447'), 10);
 const CERT_FILE = argValue('cert', process.env.TECHNIC_RELAY_CERT || '');
 const KEY_FILE = argValue('key', process.env.TECHNIC_RELAY_KEY || '');
 const HOST_TOKEN = argValue('host-token', process.env.TECHNIC_RELAY_HOST_TOKEN || '');
@@ -164,7 +164,7 @@ function landingPage(message = '', error = '') {
   <p class="sub">Assistance à distance Technic Informatique<br>Saisissez l'ID unique affiché sur l'ordinateur de votre client.</p>
   <form method="GET" action="/go" autocomplete="off">
     <label for="id">ID de l'ordinateur à assister</label>
-    <input id="id" name="id" inputmode="latin" placeholder="TIC-XXXXXX" required maxlength="24" autofocus>
+    <input id="id" name="id" inputmode="numeric" pattern="[0-9]{10}" placeholder="1234567890" required maxlength="10" autofocus>
     <button type="submit">Se connecter</button>
   </form>
   <div class="error">${error}</div>
@@ -174,7 +174,7 @@ function landingPage(message = '', error = '') {
 <script>
   const input = document.getElementById('id');
   input.addEventListener('input', () => {
-    input.value = input.value.toUpperCase().replace(/[^A-Z0-9-]/g, '');
+    input.value = input.value.replace(/[^0-9]/g, '').slice(0, 10);
   });
 </script>
 </body>
@@ -352,7 +352,7 @@ function onRequest(req, res) {
   }
 
   if (url.pathname === '/go') {
-    const id = (url.searchParams.get('id') || '').toUpperCase().replace(/[^A-Z0-9-]/g, '');
+    const id = (url.searchParams.get('id') || '').replace(/[^0-9]/g, '').slice(0, 10);
     if (!safeId(id)) {
       res.writeHead(400, { 'content-type': 'text/html; charset=utf-8' });
       res.end(landingPage('', 'ID invalide.'));

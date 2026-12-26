@@ -307,15 +307,6 @@ LRESULT CALLBACK directIdProc(HWND w, UINT msg, WPARAM a, LPARAM b) {
     switch (msg) {
     case WM_CREATE: {
         applyPopoverDwmStyle(w);
-        if (dialogs.directIdNeedsRelay) {
-            dialogs.directIdRelayEdit = CreateWindowExW(
-                0, L"EDIT", L"",
-                WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
-                0, 0, 1, 1, w, (HMENU)(INT_PTR)DirectIdRelayEdit,
-                GetModuleHandleW(nullptr), nullptr);
-            SendMessageW(dialogs.directIdRelayEdit, EM_SETCUEBANNER, TRUE,
-                         (LPARAM)T(tv::i18n::Key::DirectRelayFieldHint).c_str());
-        }
         dialogs.directIdEdit = CreateWindowExW(0, L"EDIT", L"",
                                                WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL | ES_UPPERCASE,
                                                0, 0, 1, 1, w, (HMENU)(INT_PTR)DirectIdEdit,
@@ -325,8 +316,7 @@ LRESULT CALLBACK directIdProc(HWND w, UINT msg, WPARAM a, LPARAM b) {
                                                    (HMENU)(INT_PTR)DirectIdApply, GetModuleHandleW(nullptr), nullptr);
         SetWindowSubclass(dialogs.directIdApplyBtn, hoverProc, 1, 0);
         layoutDirectIdControls(w, GetDpiForWindow(w));
-        SetFocus(dialogs.directIdNeedsRelay && dialogs.directIdRelayEdit ? dialogs.directIdRelayEdit
-                                                                        : dialogs.directIdEdit);
+        SetFocus(dialogs.directIdEdit);
         return 0;
     }
     case WM_DPICHANGED: {
@@ -407,7 +397,9 @@ void openDirectIdPopover() {
         refreshDirectIdInfo();
     dialogs.directIdHintText.clear();
     dialogs.directIdHintError = false;
-    dialogs.directIdNeedsRelay = !directIdInfo.configured;
+    // The relay is hardcoded to the official Technic Direct endpoint — only
+    // the ID field is shown.
+    dialogs.directIdNeedsRelay = false;
     showDirectIdPopoverFrame();
 }
 
@@ -433,55 +425,32 @@ void reopenDirectIdPopoverWithRelay(const std::wstring &hint) {
 void applyDirectIdFromPopover() {
     if (!dialogs.directIdWindow)
         return;
-    // Relay field first: when missing, the relay must be configured before a
-    // connection by ID can be attempted.
-    if (dialogs.directIdNeedsRelay) {
-        auto relaySpec = getText(dialogs.directIdRelayEdit);
-        if (relaySpec.find_first_not_of(L" \t\r\n") == std::wstring::npos) {
-            dialogs.directIdHintText = T(tv::i18n::Key::DirectRelayFieldHint);
-            dialogs.directIdHintError = true;
-            InvalidateRect(dialogs.directIdWindow, nullptr, FALSE);
-            return;
-        }
-        // A machine ID (TIC-XXXXXX) typed into the relay field would produce a
-        // viewer URL on a host no DNS can resolve — catch it immediately.
-        if (looksLikeDirectIdSpec(relaySpec)) {
-            dialogs.directIdHintText = T(tv::i18n::Key::DirectRelayLooksLikeId);
-            dialogs.directIdHintError = true;
-            InvalidateRect(dialogs.directIdWindow, nullptr, FALSE);
-            return;
-        }
-        if (!setDirectRelayConfig(relaySpec)) {
-            dialogs.directIdHintText = T(tv::i18n::Key::DirectRelayFieldHint);
-            dialogs.directIdHintError = true;
-            InvalidateRect(dialogs.directIdWindow, nullptr, FALSE);
-            return;
-        }
-    }
     auto raw = getText(dialogs.directIdEdit);
-    // Relay saved and no ID typed: just close (config done).
-    if (dialogs.directIdNeedsRelay && raw.find_first_not_of(L" \t\r\n") == std::wstring::npos) {
-        DestroyWindow(dialogs.directIdWindow);
-        render();
-        return;
-    }
-    // Normalize: strip spaces/dashes, uppercase, optional TIC- prefix.
+    // Normalize: strip spaces/dashes, uppercase, optional legacy TIC- prefix.
     std::wstring id;
     for (wchar_t ch : raw) {
         if (ch == L' ' || ch == L'\t' || ch == L'-')
             continue;
         id += static_cast<wchar_t>(towupper(ch));
     }
-    if (id.size() == 9 && id.compare(0, 3, L"TIC") == 0)
+    bool legacy = false;
+    if (id.size() == 9 && id.compare(0, 3, L"TIC") == 0) {
         id = id.substr(3);
-    bool valid = id.size() == 6 && id.find_first_not_of(kDirectIdAlphabet) == std::wstring::npos;
+        legacy = true;
+    } else if (id.size() == 10 && id.compare(0, 4, L"TIC-") == 0) {
+        id = id.substr(4);
+        legacy = true;
+    }
+    bool valid = legacy
+        ? (id.size() == 6 && id.find_first_not_of(kDirectIdAlphabet) == std::wstring::npos)
+        : (id.size() == 10 && id.find_first_not_of(L"0123456789") == std::wstring::npos);
     if (!valid) {
         dialogs.directIdHintText = T(tv::i18n::Key::DirectInvalidId);
         dialogs.directIdHintError = true;
         InvalidateRect(dialogs.directIdWindow, nullptr, FALSE);
         return;
     }
-    std::wstring fullId = L"TIC-" + id;
+    std::wstring fullId = legacy ? L"TIC-" + id : id;
     std::wstring url = directViewerUrlFor(fullId);
     if (url.empty()) {
         dialogs.directIdHintText = T(tv::i18n::Key::DirectRelayMissing);
@@ -495,20 +464,16 @@ void applyDirectIdFromPopover() {
     uint16_t relayPort = 0;
     auto probe = probeDirectRelayUrl(url, &relayHost, &relayPort);
     if (probe != DirectRelayProbe::Ok) {
+        // Relay is hardcoded; a reachability failure can't be fixed from the
+        // UI, so surface it as a hint and keep the popover open.
         std::wstring msg = probe == DirectRelayProbe::DnsFailed
             ? tv::i18n::format(T(tv::i18n::Key::DirectRelayDnsFailedFmt), L"{host}", relayHost)
             : tv::i18n::format(
                   tv::i18n::format(T(tv::i18n::Key::DirectRelayUnreachableFmt), L"{host}", relayHost),
                   L"{port}", std::to_wstring(relayPort));
-        if (dialogs.directIdNeedsRelay) {
-            dialogs.directIdHintText = std::move(msg);
-            dialogs.directIdHintError = true;
-            InvalidateRect(dialogs.directIdWindow, nullptr, FALSE);
-        } else {
-            // Relay already configured (only the ID field was visible):
-            // reopen with the relay editor so the address can be corrected.
-            reopenDirectIdPopoverWithRelay(msg);
-        }
+        dialogs.directIdHintText = std::move(msg);
+        dialogs.directIdHintError = true;
+        InvalidateRect(dialogs.directIdWindow, nullptr, FALSE);
         return;
     }
     HWND owner = mainWindow;

@@ -1,0 +1,8 @@
+[Unit]
+Description=Ensure the Technic Remote Host service stays active
+# Resilience: a cleanup tool may run `systemctl --user stop` on everything.
+# This oneshot, driven by the companion timer, brings the host back up.
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'systemctl --user is-active --quiet technic-remote-host.service || systemctl --user start technic-remote-host.service'

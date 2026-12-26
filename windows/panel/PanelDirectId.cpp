@@ -77,21 +77,23 @@ bool writeFileUtf8Atomic(const std::wstring &path, const std::string &data) {
     return true;
 }
 
-// Same disambiguated alphabet as technic-direct/connector.mjs so IDs stay
-// readable and pronounceable over the phone.
-constexpr wchar_t kIdAlphabet[] = L"ACDEFGHJKLMNPQRSTUVWXYZ2345679";
-static_assert((sizeof(kIdAlphabet) / sizeof(kIdAlphabet[0])) == 31, "direct id alphabet drift");
-
+// Same 10-digit ID scheme as technic-direct/connector.mjs: a plain run of
+// 10 digits, easy to read out over the phone.
 std::wstring generateMachineId() {
-    std::wstring id = L"TIC-";
-    for (int i = 0; i < 6; ++i) {
+    std::wstring id;
+    for (int i = 0; i < 10; ++i) {
         unsigned char byte = 0;
         if (BCryptGenRandom(nullptr, &byte, 1, BCRYPT_USE_SYSTEM_PREFERRED_RNG) != 0)
             byte = static_cast<unsigned char>((GetTickCount64() >> (i * 3)) ^ (GetCurrentProcessId() * 31));
-        id += kIdAlphabet[byte % 30];
+        id += static_cast<wchar_t>(L'0' + byte % 10);
     }
     return id;
 }
+
+// Official Technic Direct relay, hardcoded — there is no relay field in the
+// UI any more. Control channel on :8447, public viewer on :8446.
+constexpr wchar_t kOfficialRelay[] = L"assistance.technic-informatique.fr:8447";
+constexpr wchar_t kOfficialRelayPublic[] = L"http://assistance.technic-informatique.fr:8446";
 
 // Parses a relay spec: "host", "host:8444" or "https://host[:8443]"/"http://host[:8444]".
 bool parseRelaySpec(const std::wstring &raw, std::wstring &relayOut, std::wstring &publicOut, bool &tlsOut) {
@@ -193,7 +195,10 @@ void refreshDirectIdInfo() {
         }
     }
     std::transform(info.id.begin(), info.id.end(), info.id.begin(), ::towupper);
-    if (info.id.size() != 10 || info.id.compare(0, 4, L"TIC-") != 0)
+    const bool digitsOnly = info.id.size() == 10 &&
+        info.id.find_first_not_of(L"0123456789") == std::wstring::npos;
+    const bool legacyId = info.id.size() == 10 && info.id.compare(0, 4, L"TIC-") == 0;
+    if (!digitsOnly && !legacyId)
         info.id.clear();
     if (info.id.empty() && !fileExists) {
         // First run on this machine: mint a stable unique ID so the panel can
@@ -204,20 +209,15 @@ void refreshDirectIdInfo() {
     }
     info.configured = !info.relay.empty() || !info.relayPublic.empty();
     if (!info.configured) {
-        // Build-time default relay (e.g. set via TECHNIC_DIRECT_DEFAULT_RELAY
-        // in windows/CMakeLists.txt). Applied and persisted so the connector
+        // Official relay, hardcoded. Applied and persisted so the connector
         // picks it up on its next start.
-        std::wstring relay, relayPublic;
-        bool tls = false;
-        if (parseRelaySpec(TECHNIC_DIRECT_DEFAULT_RELAY, relay, relayPublic, tls)) {
-            info.relay = relay;
-            info.relayPublic = relayPublic;
-            info.tls = tls;
-            info.fromDefaultRelay = true;
-            info.configured = true;
-            if (fileExists || !info.id.empty())
-                writeDirectConfig(info.id, info.relay, info.relayPublic, info.tls, 7444);
-        }
+        info.relay = kOfficialRelay;
+        info.relayPublic = kOfficialRelayPublic;
+        info.tls = false;
+        info.fromDefaultRelay = true;
+        info.configured = true;
+        if (fileExists || !info.id.empty())
+            writeDirectConfig(info.id, info.relay, info.relayPublic, info.tls, 7444);
     }
     directIdInfo = std::move(info);
     directIdLoaded = true;
@@ -254,16 +254,17 @@ std::wstring directViewerUrlFor(const std::wstring &remoteId) {
             base.pop_back();
     } else if (!directIdInfo.relay.empty()) {
         // relay is "host:port" (control channel). Guess the matching public
-        // viewer port: 8444 -> 8443, 443 -> 443, otherwise same port.
+        // viewer port: 8447 -> 8446, legacy 8444 -> 8443, 443 -> 443, otherwise same port.
         auto scheme = directIdInfo.tls ? L"https://" : L"http://";
         size_t colon = directIdInfo.relay.rfind(L':');
         std::wstring host = colon == std::wstring::npos ? directIdInfo.relay
                                                        : directIdInfo.relay.substr(0, colon);
         std::wstring port = colon == std::wstring::npos ? L""
                            : directIdInfo.relay.substr(colon + 1);
-        std::wstring publicPort = L"8443";
+        std::wstring publicPort = L"8446";
         if (port == L"443") publicPort = L"443";
-        else if (!port.empty() && port != L"8444") publicPort = port;
+        else if (port == L"8444") publicPort = L"8443";
+        else if (!port.empty() && port != L"8447") publicPort = port;
         base = scheme + host + (publicPort.empty() ? L"" : L":" + publicPort);
     }
     if (base.empty())

@@ -307,11 +307,11 @@ final class HubViewModel {
     /// Validates a typed remote ID, checks the relay is reachable, and opens
     /// its relay viewer URL.
     func connectByID(_ raw: String) {
-        guard let body = DirectIDConfig.normalizeID(raw) else {
+        guard let fullID = DirectIDConfig.normalizeID(raw) else {
             performBatch { directConnectHint = AppLanguage.shared.t("direct.connectInvalid") }
             return
         }
-        guard let url = DirectIDConfig.viewerURL(for: "TIC-" + body, info: directIDInfo) else {
+        guard let url = DirectIDConfig.viewerURL(for: fullID, info: directIDInfo) else {
             performBatch { directConnectHint = AppLanguage.shared.t("direct.relayMissing") }
             return
         }

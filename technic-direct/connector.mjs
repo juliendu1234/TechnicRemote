@@ -12,7 +12,7 @@
  * Sans dépendance npm — uniquement des modules Node intégrés (node >= 18).
  *
  * Utilisation :
- *   node connector.mjs [--relay relay.technic.example:8444] [--id TIC-XXXXXX]
+ *   node connector.mjs [--relay assistance.technic-informatique.fr:8447] [--id 1234567890]
  *                      [--token JETON] [--local-port 7444] [--tls]
  *                      [--relay-public https://relay.technic.example]
  *                      [--config chemin.json]
@@ -44,15 +44,17 @@ function argBool(name) {
 const CONFIG_DIR = path.join(os.homedir(), '.technic-remote');
 const CONFIG_FILE = path.resolve(argValue('config', path.join(CONFIG_DIR, 'direct.json')));
 
-// ID lisible et dicutable au téléphone : TIC- + 6 caractères sans ambiguïté.
-const ID_ALPHABET = 'ACDEFGHJKLMNPQRSTUVWXYZ2345679';
-
+// ID = suite de 10 chiffres, simple à dicter au téléphone.
 function generateId() {
   let id = '';
-  const bytes = crypto.randomBytes(6);
-  for (let i = 0; i < 6; i++) id += ID_ALPHABET[bytes[i] % ID_ALPHABET.length];
-  return `TIC-${id}`;
+  const bytes = crypto.randomBytes(10);
+  for (let i = 0; i < 10; i++) id += (bytes[i] % 10).toString();
+  return id;
 }
+
+// Relais Technic Direct officiel (hardcodé — plus de configuration manuelle).
+const DEFAULT_RELAY = 'assistance.technic-informatique.fr:8447';
+const DEFAULT_RELAY_PUBLIC = 'http://assistance.technic-informatique.fr:8446';
 
 let cfg = { id: '', token: '', relay: '', relayPublic: '', localPort: 7444, tls: false };
 try {
@@ -61,10 +63,10 @@ try {
   /* première exécution */
 }
 
-cfg.relay = argValue('relay', process.env.TECHNIC_DIRECT_RELAY || cfg.relay || '');
-// Public viewer base URL of the relay (e.g. https://relay.example.com). Optional:
-// the Technic Remote app derives it from the control endpoint when absent.
-cfg.relayPublic = argValue('relay-public', process.env.TECHNIC_DIRECT_RELAY_PUBLIC || cfg.relayPublic || '');
+cfg.relay = argValue('relay', process.env.TECHNIC_DIRECT_RELAY || cfg.relay || DEFAULT_RELAY);
+// Public viewer base URL of the relay. Optional: the Technic Remote app derives
+// it from the control endpoint when absent.
+cfg.relayPublic = argValue('relay-public', process.env.TECHNIC_DIRECT_RELAY_PUBLIC || cfg.relayPublic || DEFAULT_RELAY_PUBLIC);
 cfg.id = (argValue('id', cfg.id) || '').toUpperCase();
 cfg.token = argValue('token', process.env.TECHNIC_DIRECT_TOKEN || cfg.token || '');
 cfg.localPort = parseInt(argValue('local-port', String(cfg.localPort || 7444)), 10);
@@ -101,7 +103,7 @@ let reconnectDelay = 2000;
 
 function parseRelay(spec) {
   const [host, port] = spec.split(':');
-  return { host, port: parseInt(port || (cfg.tls ? '443' : '8444'), 10) };
+  return { host, port: parseInt(port || (cfg.tls ? '443' : '8447'), 10) };
 }
 const relay = parseRelay(cfg.relay);
 

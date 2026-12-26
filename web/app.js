@@ -217,6 +217,51 @@ function startViewer() {
     }
   };
 
+  // Privacy modes: photo (fullscreen photo + local input blocked) and black
+  // (physical screens covered). On Windows the technician is switched to the
+  // virtual display so they keep a live view while the screens are covered.
+  const privacyState = { photo: false, black: false };
+  const privacyButtons = { photo: $('privacyPhoto'), black: $('privacyBlack') };
+  const refreshPrivacyButtons = () => {
+    for (const mode of ['photo', 'black']) {
+      const btn = privacyButtons[mode];
+      if (!btn) continue;
+      btn.setAttribute('aria-pressed', String(privacyState[mode]));
+      btn.title = t(mode === 'photo' ? 'toolbar.privacyPhotoTitle' : 'toolbar.privacyBlackTitle');
+    }
+  };
+  const togglePrivacyMode = async (mode, button) => {
+    const activeSession = getCurrent();
+    if (!activeSession?.id) return;
+    const enable = !privacyState[mode];
+    button.disabled = true;
+    try {
+      await api('/api/privacy', 'POST', { mode, enable });
+      privacyState[mode] = enable;
+      refreshPrivacyButtons();
+      restoreStageFocus(button);
+      if (enable && host?.platform === 'windows') {
+        const virt = host.displays?.find((d) => d.isVirtual);
+        if (virt && (!display || !display.isVirtual)) {
+          try {
+            await selectDisplay(virt, true);
+          } catch {
+            /* keep the current view; the technician can switch manually */
+          }
+        } else if (!virt) {
+          transfer?.showToast?.(t('privacy.virtualHint'), 8000);
+        }
+      }
+      transfer?.showToast?.(t(enable ? 'privacy.enabled' : 'privacy.disabled'), 3000);
+    } catch (error) {
+      transfer?.showToast?.(error.detail || error.message || String(error), 8000);
+    } finally {
+      button.disabled = false;
+    }
+  };
+  privacyButtons.photo.onclick = () => togglePrivacyMode('photo', privacyButtons.photo);
+  privacyButtons.black.onclick = () => togglePrivacyMode('black', privacyButtons.black);
+
   // Hide the toolbar fullscreen toggle in macOS standalone --app= windows; keep it on Windows.
   const isMacClient = /Mac/i.test(navigator.platform || navigator.userAgent) && !/iPhone|iPad|iPod/i.test(navigator.userAgent);
   const isMacStandalone = () =>

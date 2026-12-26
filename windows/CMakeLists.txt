@@ -153,8 +153,9 @@ add_library(host STATIC
   host/updater/UpdaterApply.cpp
   host/VirtualDisplay.cpp
   host/VirtualDisplayPackage.cpp
+  host/Privacy.cpp
 )
-target_link_libraries(host PUBLIC rtc winhttp wtsapi32 wintrust version setupapi cfgmgr32 newdev windowscodecs powrprof)
+target_link_libraries(host PUBLIC rtc winhttp wtsapi32 wintrust version setupapi cfgmgr32 newdev windowscodecs powrprof gdiplus ole32)
 
 add_executable(TechnicRemote WIN32
   host/Main.cpp
@@ -187,7 +188,10 @@ set_target_properties(TechnicRemote PROPERTIES OUTPUT_NAME "Technic Remote")
 # set, the panel applies it on first launch (persisted in
 # %USERPROFILE%\.technic-remote\direct.json) so connection-by-ID works without
 # manual configuration. Format: "host", "host:8444" or "https://relay.example.com".
-set(TECHNIC_DIRECT_DEFAULT_RELAY "" CACHE STRING "Default Technic Direct relay (host, host:8444 or https://relay.example.com)")
+# Technic Direct: the official relay (assistance.technic-informatique.fr,
+# control :8447 / public :8446) is hardcoded in the panel; this legacy option
+# still lets a custom build override it.
+set(TECHNIC_DIRECT_DEFAULT_RELAY "" CACHE STRING "Default Technic Direct relay (host, host:8447 or https://relay.example.com)")
 if(TECHNIC_DIRECT_DEFAULT_RELAY)
   target_compile_definitions(TechnicRemote PRIVATE "TECHNIC_DIRECT_DEFAULT_RELAY=L\"${TECHNIC_DIRECT_DEFAULT_RELAY}\"")
 endif()

@@ -11,12 +11,12 @@ sur l'ordinateur d'un client **sans être sur le même réseau local et sans VPN
 │  Remote Host  │                                                  │  Technic     │
 │  (port 7444)  │◄──────── 3. tunnel HTTP par requête ────────────►│  Direct      │
 └──────▲────────┘                                                  │              │
-       │ 2. tunnel local                                           │  port 8443   │
-       │    (connector.mjs → 127.0.0.1:7444)                       │  port 8444   │
+       │ 2. tunnel local                                           │  port 8446   │
+       │    (connector.mjs → 127.0.0.1:7444)                       │  port 8447   │
        │                                                    4. /r/<ID>/... │
 ┌──────┴──────────────────────────────────────────────────────────┐──────────────┘
 │  TECHNICIEN : navigateur → https://relais.example.com/          │
-│  saisit l'ID TIC-XXXXXX → la session s'ouvre                    │
+│  saisit l'ID à 10 chiffres → la session s'ouvre                    │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -45,8 +45,8 @@ Sur un VPS avec un nom de domaine (ex. `assistance.technic-informatique.fr`) :
 ```bash
 # Node.js >= 18 requis
 node relay-server.mjs \
-  --public-port 8443 \
-  --control-port 8444 \
+  --public-port 8446 \
+  --control-port 8447 \
   --cert /etc/letsencrypt/live/assistance.technic-informatique.fr/fullchain.pem \
   --key  /etc/letsencrypt/live/assistance.technic-informatique.fr/privkey.pem \
   --host-token "JETON-SECRET-DE-VOTRE-ENTREPRISE"
@@ -58,7 +58,7 @@ node relay-server.mjs \
 - `--host-token` : impose le jeton aux connecteurs ; sans lui, l'enregistrement
   des IDs est ouvert (quiconque peut réserver un ID). **À définir en production.**
 
-Ouvrez les ports TCP 8443 et 8444 dans le pare-feu du VPS.
+Ouvrez les ports TCP 8446 et 8447 dans le pare-feu du VPS.
 
 Variante derrière un reverse proxy (Caddy/nginx) : lancez le relais sans
 `--cert/--key` (HTTP) et proxifiez le 443 public vers `--public-port` avec le
@@ -67,13 +67,13 @@ buffering désactivé :
 ```
 # Caddyfile
 assistance.technic-informatique.fr {
-  reverse_proxy 127.0.0.1:8443 {
+  reverse_proxy 127.0.0.1:8446 {
     flush_interval -1
   }
 }
 ```
 
-(le port de contrôle 8444 doit rester joignable directement par les connecteurs.)
+(le port de contrôle 8447 doit rester joignable directement par les connecteurs.)
 
 Vérification : `https://<relais>/status` renvoie la liste des IDs en ligne.
 
@@ -84,10 +84,10 @@ Prérequis : Technic Remote host installé et **mode Direct activé**
 et Node.js ≥ 18.
 
 ```bash
-node connector.mjs --relay assistance.technic-informatique.fr:8444 --tls
+node connector.mjs --relay assistance.technic-informatique.fr:8447 --tls
 ```
 
-Au premier lancement, un **ID unique** `TIC-XXXXXX` est généré et mémorisé dans
+Au premier lancement, un **ID unique** (10 chiffres) est généré et mémorisé dans
 `~/.technic-remote/direct.json` (avec le jeton du connecteur) : la machine
 conserve le même ID après redémarrage. L'ID s'affiche en clair dans la console
 et doit être reporté sur l'ordinateur du client (autocollant, panneau, etc.).
@@ -96,10 +96,10 @@ Options utiles :
 
 | Option | Rôle |
 | --- | --- |
-| `--id TIC-XXXXXX` | Fixer l'ID (sinon généré) |
+| `--id 1234567890` | Fixer l'ID (sinon généré) |
 | `--local-port N` | Port du serveur Technic Remote local (défaut 7444) |
 | `--tls` | Connexion chiffrée vers le relais (si le relais a un certificat) |
-| `--relay-public https://...` | URL publique du relais pour les visionneuses (ex. `https://assistance.technic-informatique.fr`). Enregistrée dans `direct.json` et utilisée par l'app Technic Remote pour le bouton « Se connecter à un ID » ; sans elle, l'app déduit l'URL du port de contrôle (8444 → 8443) |
+| `--relay-public https://...` | URL publique du relais pour les visionneuses (ex. `https://assistance.technic-informatique.fr`). Enregistrée dans `direct.json` et utilisée par l'app Technic Remote pour le bouton « Se connecter à un ID » ; sans elle, l'app déduit l'URL du port de contrôle (8447 → 8446) |
 | `--config chemin.json` | Emplacement du fichier de configuration |
 
 **Affichage dans l'app** : depuis la v2.5.1, l'application Technic Remote lit
@@ -118,7 +118,7 @@ service.
 ## 3. Prendre la main (côté technicien)
 
 1. Ouvrir `https://assistance.technic-informatique.fr/`.
-2. Saisir l'ID du client (ex. `TIC-4K7M2Q`) → « Se connecter ».
+2. Saisir l'ID du client (ex. `1234567890`) → « Se connecter ».
 3. La session s'ouvre : c'est l'interface web habituelle de Technic Remote,
    servie par l'ordinateur du client à travers le relais.
 4. Si l'hôte est en mode Direct avec jeton de session, l'interface demande le
@@ -128,23 +128,20 @@ service.
 ## Dépannage
 
 **Le navigateur affiche « Impossible de trouver l'adresse IP du serveur
-tic-xxxxxx »** (URL du type `http://tic-xxxxxx:8443/r/TIC-XXXXXX/`) : l'adresse
+tic-xxxxxx »** (URL du type `http://tic-xxxxxx:8446/r/TIC-XXXXXX/`) : l'adresse
 enregistrée comme **relais** ne correspond à aucun serveur déployé. Causes
 fréquentes, dans l'ordre :
 
-1. **Le champ « Relais » contient l'ID de la machine au lieu de l'adresse du
-   relais.** L'ID (`TIC-XXXXXX`) se saisit dans le champ ID ; le champ Relais
-   attend l'adresse du serveur Technic Direct (ex.
-   `assistance.example.com` ou `https://assistance.example.com`). L'app
-   détecte désormais ce cas et refuse la valeur avec un message dédié.
+1. **Le relais officiel n'est pas (encore) déployé ou joignable.** L'adresse du relais est désormais hardcodée dans l'application (`assistance.technic-informatique.fr`, contrôle `:8447`, public `:8446`) : le serveur `relay-server.mjs` doit être joignable à ce nom de domaine avec les ports 8446 et 8447 ouverts.
 2. **Aucun relais n'a été déployé.** La connexion par ID *exige* un serveur
    `relay-server.mjs` joignable des deux PC — sur un VPS public avec un nom de
    domaine (usage réel), ou, pour un simple test entre 2 PC du même réseau :
-   lancez le relais sur l'un des PC (`node relay-server.mjs --public-port 8443
-   --control-port 8444`) et saisissez son adresse IP LAN (ex. `192.168.1.20`)
-   dans le champ Relais des deux applications.
-3. **Le relais tourne mais les ports sont fermés** : le champ Relais pointe
-   vers le port de contrôle 8444, le navigateur utilise le port public 8443 —
+   lancez le relais sur l'un des PC (`node relay-server.mjs`) et démarrez les
+   connecteurs des deux PC avec `--relay 192.168.1.20:8447 --relay-public
+   http://192.168.1.20:8446` (sans champ Relais dans l'UI, le relais se
+   configure par ligne de commande ou en éditant `direct.json`).
+3. **Le relais tourne mais les ports sont fermés** : le connecteur se connecte
+   au port de contrôle 8447, le navigateur utilise le port public 8446 —
    les deux doivent être ouverts dans le pare-feu du serveur relais.
 
 Depuis v2.5.2, l'app **vérifie le relais avant d'ouvrir le navigateur** :
@@ -157,8 +154,8 @@ place) :
 
 ```
 PC client  : Technic Remote host en mode Direct (port 7444)
-             + connector.mjs lancé avec --relay <relais>:8444 [--tls]
-Serveur    : relay-server.mjs joignable sur 8443 (public) et 8444 (contrôle)
+             + connector.mjs lancé avec --relay <relais>:8447 [--tls]
+Serveur    : relay-server.mjs joignable sur 8446 (public) et 8447 (contrôle)
 Technicien : app → « Se connecter à un ID » → champ Relais = <relais>
 ```
 

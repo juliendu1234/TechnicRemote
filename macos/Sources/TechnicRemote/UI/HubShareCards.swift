@@ -602,7 +602,6 @@ final class DirectShareCard: NSObject {
             [relayField, relaySaveButton],
             orientation: .horizontal, alignment: .centerY, spacing: 8
         )
-        relayRow.addArrangedSubview(relayInputRow)
         relayRow.addArrangedSubview(relayHintLabel)
 
         connectStack.addArrangedSubview(idRow)
@@ -626,11 +625,12 @@ final class DirectShareCard: NSObject {
         connectButton.configure(title: lang.t("direct.connectTitle"))
         relayField.placeholderString = lang.t("direct.relayFieldHint")
         relaySaveButton.configure(title: lang.t("direct.portApply"))
-        let relayConfigured = state.directRelayConfigured
-        relayRow.isHidden = relayConfigured && state.directConnectHint == nil
-        let hint = state.directConnectHint ?? (relayConfigured ? "" : lang.t("direct.relayMissing"))
+        // The relay is hardcoded to the official endpoint; the row only shows
+        // reachability hints.
+        let hint = state.directConnectHint ?? ""
+        relayRow.isHidden = hint.isEmpty
         relayHintLabel.stringValue = hint
-        relayHintLabel.textColor = (state.directConnectHint != nil || !relayConfigured) ? .systemOrange : .secondaryLabelColor
+        relayHintLabel.textColor = state.directConnectHint != nil ? .systemOrange : .secondaryLabelColor
 
         currentPort = state.directPort
         portLabel.stringValue = ":\(state.directPort)"

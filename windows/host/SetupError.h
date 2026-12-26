@@ -141,6 +141,7 @@ uint32_t runInstallServiceFlow(Ops& ops) {
     }
 
     ops.setDescription();
+    ops.setFailureActions();
 
     ServiceStatusInfo st{};
     if (uint32_t qErr = ops.queryStatus(st)) {

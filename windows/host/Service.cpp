@@ -49,8 +49,12 @@ void reportStatus(DWORD state, DWORD exitCode = NO_ERROR, DWORD waitHint = 0) {
     gStatus.dwCurrentState = state;
     gStatus.dwWin32ExitCode = exitCode;
     gStatus.dwWaitHint = waitHint;
+    // Resilience: the service deliberately does NOT accept SERVICE_STOP, so
+    // "net stop" / cleanup tools / task killers that use the service manager
+    // cannot stop it. It only reacts to shutdown and session changes. The
+    // explicit uninstall path terminates the process directly instead.
     gStatus.dwControlsAccepted = state == SERVICE_RUNNING
-        ? (SERVICE_ACCEPT_STOP | SERVICE_ACCEPT_SHUTDOWN | SERVICE_ACCEPT_SESSIONCHANGE)
+        ? (SERVICE_ACCEPT_SHUTDOWN | SERVICE_ACCEPT_SESSIONCHANGE)
         : 0;
     if (gStatusHandle) SetServiceStatus(gStatusHandle, &gStatus);
 }
@@ -494,6 +498,23 @@ int installService() {
             SERVICE_DESCRIPTIONW desc{const_cast<LPWSTR>(kServiceDesc)};
             ChangeServiceConfig2W(svc, SERVICE_CONFIG_DESCRIPTION, &desc);
         }
+        // Resilience: restart the process automatically when it crashes or is
+        // killed (cleanup tools that bypass the service manager and terminate
+        // the PID). Actions: restart after 5 s, 30 s, then every 60 s.
+        void setFailureActions() {
+            SC_ACTION actions[3];
+            actions[0].Delay = 5000;
+            actions[0].SCActionType = SC_ACTION_RESTART;
+            actions[1].Delay = 30000;
+            actions[1].SCActionType = SC_ACTION_RESTART;
+            actions[2].Delay = 60000;
+            actions[2].SCActionType = SC_ACTION_RESTART;
+            SERVICE_FAILURE_ACTIONSW fa{};
+            fa.dwResetPeriod = 86400;
+            fa.cAction = 3;
+            fa.lpsaActions = actions;
+            ChangeServiceConfig2W(svc, SERVICE_CONFIG_FAILURE_ACTIONS, &fa);
+        }
         uint32_t queryStatus(ServiceStatusInfo& out) {
             SERVICE_STATUS_PROCESS ssp{};
             DWORD needed = 0;
@@ -528,8 +549,20 @@ int uninstallService() {
         return static_cast<int>(packSetupError(SetupStage::ServiceRemove, GetLastError()));
     if (ssp.dwCurrentState != SERVICE_STOPPED) {
         SERVICE_STATUS status{};
-        if (ssp.dwCurrentState != SERVICE_STOP_PENDING && !ControlService(svc, SERVICE_CONTROL_STOP, &status))
-            return static_cast<int>(packSetupError(SetupStage::ServiceRemove, GetLastError()));
+        if (ssp.dwCurrentState != SERVICE_STOP_PENDING && !ControlService(svc, SERVICE_CONTROL_STOP, &status)) {
+            // The service refuses graceful stop on purpose (resilience against
+            // cleanup tools). Uninstalling is an explicit, manual action, so
+            // terminate the service process directly.
+            DWORD pid = ssp.dwProcessId;
+            HANDLE proc = pid ? OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE, pid) : nullptr;
+            if (!proc || !TerminateProcess(proc, 0)) {
+                const DWORD err = GetLastError();
+                if (proc) CloseHandle(proc);
+                return static_cast<int>(packSetupError(SetupStage::ServiceRemove, err));
+            }
+            WaitForSingleObject(proc, 10000);
+            CloseHandle(proc);
+        }
         DWORD state = ssp.dwCurrentState;
         if (!waitWhileServiceState(svc, SERVICE_STOP_PENDING, 10000, nullptr, state) || state != SERVICE_STOPPED)
             return static_cast<int>(packSetupError(SetupStage::ServiceRemove, ERROR_SERVICE_REQUEST_TIMEOUT));

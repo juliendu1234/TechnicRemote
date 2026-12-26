@@ -3,6 +3,20 @@
 All notable changes to Technic Remote are documented in this file.
 Each release section is the single source of truth for GitHub Release notes (extracted via `python3 scripts/extract-changelog.py <version>`).
 
+## v2.6.0 (2026-12-26)
+
+### Highlights
+- **Hardcoded official relay**: `assistance.technic-informatique.fr` (control port `:8447`, public viewer `:8446`) is now baked into the Windows panel, the macOS Direct card and `connector.mjs`. The relay field is gone from the UI — the connect-by-ID popover shows only the ID field and the connect button. If the relay is unreachable, a localized hint is shown (nothing is editable any more).
+- **10-digit IDs**: Machine IDs are now a plain run of 10 digits (e.g. `1234567890`) instead of `TIC-XXXXXX`, on Windows, macOS and `connector.mjs` alike. Existing `TIC-XXXXXX` machines keep working (legacy IDs are still accepted and displayed).
+- **Resilient background service**: the Windows service no longer accepts SCM stop requests (cleanup tools that stop services can't kill it) and is configured with restart-on-crash failure actions (5 s / 30 s / 60 s). Uninstalling still works (explicit terminate). On Linux, the host unit uses `Restart=always` with no start-rate limit, plus a `technic-remote-host-watcher.timer` (60 s) that brings the host back if it was stopped. macOS already relaunches via launchd (`KeepAlive`).
+- **Privacy modes (Windows host + web viewer)**: two new toolbar buttons in the web viewer.
+  - *Photo privacy*: fullscreen branded photo on every monitor of the client + physical input blocked via low-level hooks (input injected by the technician still passes through, so remote control keeps working).
+  - *Black screen*: physical screens covered by black overlays (virtual unplug). Requires the Virtual Display Driver; the viewer switches to the virtual display automatically so the technician keeps a live view.
+  - Toggled via `POST /api/privacy {mode: photo|black, enable}`, status at `GET /api/privacy`.
+
+### Changed
+- Relay control port default `8444` → `8447`, public viewer port `8443` → `8446` (relay-server defaults, connector, viewer URL derivation, docs, firewall guidance).
+
 ## v2.5.2 (2026-12-26)
 
 ### Highlights
