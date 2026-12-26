@@ -127,10 +127,14 @@ bool looksLikeIdHost(std::string host) {
 void reportConfigState(const RelayConfig& cfg, const std::string& path) {
     static std::string lastDiag;
     std::string diag = cfg.valid ? "ok" : "incomplete";
-    diag += " path=" + (path.empty() ? "(aucune)" : path);
-    diag += " id=" + (cfg.id.empty() ? "(absent)" : cfg.id);
-    diag += " token=" + (cfg.token.empty() ? "absent" : "present");
-    diag += " relay=" + cfg.relayHost + ":" + std::to_string(cfg.relayPort);
+    diag += " path=";
+    diag += path.empty() ? std::string("(aucune)") : path;
+    diag += " id=";
+    diag += cfg.id.empty() ? std::string("(absent)") : cfg.id;
+    diag += " token=";
+    diag += cfg.token.empty() ? "absent" : "present";
+    diag += " relay=";
+    diag += cfg.relayHost + ":" + std::to_string(cfg.relayPort);
     if (diag != lastDiag) {
         logf("config: %s", diag.c_str());
         lastDiag = std::move(diag);
