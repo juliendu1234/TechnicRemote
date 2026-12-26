@@ -298,7 +298,7 @@ bool applyOnThread(Action action, std::string *err) {
         // display exists so the technician keeps a working view. The viewer
         // can then switch its stream to the virtual display.
         std::string vErr;
-        if (!vdd::setVirtualDisplay(2560, 1440, false, vErr)) {
+        if (!tv::vdd::setVirtualDisplay(2560, 1440, false, vErr)) {
             if (err) *err = "Virtual Display Driver unavailable: install it from the "
                             "Technic Remote panel (Add Virtual Display) before using "
                             "black mode.";

@@ -502,16 +502,17 @@ int installService() {
         // killed (cleanup tools that bypass the service manager and terminate
         // the PID). Actions: restart after 5 s, 30 s, then every 60 s.
         void setFailureActions() {
+            // SC_ACTION layout is [type: DWORD, delay_ms: DWORD] across SDK
+            // versions whose member names differ — fill it by binary layout.
             SC_ACTION actions[3];
-            actions[0].Delay = 5000;
-            actions[0].SCActionType = SC_ACTION_RESTART;
-            actions[1].Delay = 30000;
-            actions[1].SCActionType = SC_ACTION_RESTART;
-            actions[2].Delay = 60000;
-            actions[2].SCActionType = SC_ACTION_RESTART;
+            ZeroMemory(actions, sizeof actions);
+            DWORD *fields = reinterpret_cast<DWORD *>(actions);
+            fields[0] = SC_ACTION_RESTART; fields[1] = 5000;
+            fields[2] = SC_ACTION_RESTART; fields[3] = 30000;
+            fields[4] = SC_ACTION_RESTART; fields[5] = 60000;
             SERVICE_FAILURE_ACTIONSW fa{};
             fa.dwResetPeriod = 86400;
-            fa.cAction = 3;
+            fa.cActions = 3;
             fa.lpsaActions = actions;
             ChangeServiceConfig2W(svc, SERVICE_CONFIG_FAILURE_ACTIONS, &fa);
         }
