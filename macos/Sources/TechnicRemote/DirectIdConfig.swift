@@ -41,7 +41,7 @@ enum DirectIDConfig {
         let fileExists = (try? FileManager.default.attributesOfItem(atPath: url.path)) != nil
         if let data = try? Data(contentsOf: url),
            let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
-            info.id = normalizeID(obj["id"] as? String ?? "")
+            info.id = normalizeID(obj["id"] as? String ?? "") ?? ""
             info.relay = (obj["relay"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             info.relayPublic = (obj["relayPublic"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             info.tls = obj["tls"] as? Bool ?? false
