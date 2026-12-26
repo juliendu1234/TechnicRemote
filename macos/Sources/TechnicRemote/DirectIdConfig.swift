@@ -168,7 +168,7 @@ enum DirectIDConfig {
         var id = "TIC-"
         for _ in 0..<6 {
             var byte: UInt8 = 0
-            guard SecRandomCopyBytes(kSecRandomDefault, 1, &byte) == errSecSuccess else {
+            if SecRandomCopyBytes(kSecRandomDefault, 1, &byte) != errSecSuccess {
                 byte = UInt8.random(in: 0...255)
             }
             id.append(idAlphabet[Int(byte) % idAlphabet.count])
