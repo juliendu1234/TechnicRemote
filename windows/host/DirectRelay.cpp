@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <memory>
 #include <cctype>
 #include <cstdarg>
 #include <cstdio>
@@ -16,6 +17,7 @@
 #include <iterator>
 #include <string>
 #include <thread>
+#include <vector>
 
 namespace tv::directrelay {
 namespace {
@@ -29,15 +31,45 @@ constexpr unsigned kFirstByteTimeoutMs = 15000;
 std::atomic_bool gStop{false};
 std::thread gThread;
 
+// Diagnostics land in %ALLUSERSPROFILE%\\TechnicRemote\\relay.log so client
+// machines can be checked without DebugView (the host child runs without a
+// console and, under the service, with no visible desktop of its own).
 void logf(const char* fmt, ...) {
     char buf[512]{};
     va_list args;
     va_start(args, fmt);
-    std::vsnprintf(buf, sizeof buf, fmt, args);
+    (void)std::vsnprintf(buf, sizeof buf, fmt, args);
     va_end(args);
     OutputDebugStringA("[direct-relay] ");
     OutputDebugStringA(buf);
     OutputDebugStringA("\n");
+
+    char allUsers[MAX_PATH]{};
+    const DWORD n = GetEnvironmentVariableA("ALLUSERSPROFILE", allUsers, MAX_PATH);
+    if (n == 0 || n >= MAX_PATH) return;
+    const std::string dir = std::string(allUsers) + "\\TechnicRemote";
+    const std::string path = dir + "\\relay.log";
+    CreateDirectoryA(dir.c_str(), nullptr);
+    // Keep the log bounded: restart it once it grows past ~128 KiB.
+    WIN32_FIND_DATAA fd{};
+    HANDLE find = FindFirstFileA(path.c_str(), &fd);
+    if (find != INVALID_HANDLE_VALUE) {
+        FindClose(find);
+        const ULONGLONG size =
+            (static_cast<ULONGLONG>(fd.nFileSizeHigh) << 32) | fd.nFileSizeLow;
+        if (size > 128 * 1024) DeleteFileA(path.c_str());
+    }
+    HANDLE file = CreateFileA(path.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ, nullptr,
+                              OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return;
+    SYSTEMTIME st{};
+    GetLocalTime(&st);
+    char stamped[600]{};
+    std::snprintf(stamped, sizeof stamped, "%04u-%02u-%02u %02u:%02u:%02u %s\n",
+                  st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond, buf);
+    DWORD written = 0;
+    WriteFile(file, stamped, static_cast<DWORD>(std::strlen(stamped)), &written, nullptr);
+    CloseHandle(file);
 }
 
 // ------------------------------------------------------------------ config
@@ -51,11 +83,28 @@ struct RelayConfig {
     bool valid = false;
 };
 
-std::string configFilePath() {
+// direct.json lives in the user's profile, but the host child is spawned by
+// the Windows service under LocalSystem (only the session id matches the
+// user), where USERPROFILE is systemprofile and the file does not exist.
+// USERPROFILE is tried first, then every local profile is scanned.
+std::vector<std::string> configCandidates() {
+    std::vector<std::string> out;
     char home[MAX_PATH]{};
     const DWORD n = GetEnvironmentVariableA("USERPROFILE", home, MAX_PATH);
-    if (n == 0 || n >= MAX_PATH) return {};
-    return std::string(home) + "\\.technic-remote\\direct.json";
+    if (n != 0 && n < MAX_PATH)
+        out.push_back(std::string(home) + "\\.technic-remote\\direct.json");
+    WIN32_FIND_DATAA fd{};
+    HANDLE find = FindFirstFileA("C:\\Users\\*", &fd);
+    if (find != INVALID_HANDLE_VALUE) {
+        do {
+            if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) continue;
+            if (fd.cFileName[0] == '.') continue;
+            out.push_back(std::string("C:\\Users\\") + fd.cFileName +
+                          "\\.technic-remote\\direct.json");
+        } while (FindNextFileA(find, &fd));
+        FindClose(find);
+    }
+    return out;
 }
 
 // A machine ID stored as the relay host is a config mix-up carried over from
@@ -74,15 +123,20 @@ bool looksLikeIdHost(std::string host) {
 
 RelayConfig loadConfig() {
     RelayConfig out;
-    const auto path = configFilePath();
-    if (path.empty()) return out;
-    std::ifstream file(path, std::ios::binary);
-    if (!file) return out;
-    const std::string raw{std::istreambuf_iterator<char>(file),
-                          std::istreambuf_iterator<char>()};
-    auto doc = JsonDoc::parse(raw);
+    std::unique_ptr<JsonDoc> doc;
+    for (const auto& path : configCandidates()) {
+        std::ifstream file(path, std::ios::binary);
+        if (!file) continue;
+        const std::string raw{std::istreambuf_iterator<char>(file),
+                              std::istreambuf_iterator<char>()};
+        auto parsed = JsonDoc::parse(raw);
+        if (!parsed) continue;
+        doc = std::make_unique<JsonDoc>(std::move(parsed));
+        logf("config chargee: %s", path.c_str());
+        break;
+    }
     if (!doc) return out;
-    auto root = doc.root();
+    auto root = doc->root();
 
     out.id = root.str("id");
     out.token = root.str("token");

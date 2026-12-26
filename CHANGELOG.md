@@ -3,6 +3,12 @@
 All notable changes to Technic Remote are documented in this file.
 Each release section is the single source of truth for GitHub Release notes (extracted via `python3 scripts/extract-changelog.py <version>`).
 
+## v2.7.1 (2026-12-26)
+
+### Fixed
+- **Relay connector never saw the config**: the Windows host runs as the service's `--host` child under **LocalSystem** (only the session id matches the user), where `USERPROFILE` is `systemprofile` and `%USERPROFILE%\.technic-remote\direct.json` does not exist. The connector now falls back to scanning `C:\Users\*\.technic-remote\direct.json` so it picks up the ID/token written by the panel. Zero REG attempts on the relay confirm the diagnosis.
+- **New diagnostics**: the connector logs to `%ALLUSERSPROFILE%\TechnicRemote\relay.log` (bounded to ~128 KiB) — config loaded, registrations, tunnels.
+
 ## v2.7.0 (2026-12-26)
 
 ### Added
