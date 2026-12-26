@@ -3,6 +3,12 @@
 All notable changes to Technic Remote are documented in this file.
 Each release section is the single source of truth for GitHub Release notes (extracted via `python3 scripts/extract-changelog.py <version>`).
 
+## v2.7.2 (2026-12-26)
+
+### Fixed
+- **The connector never had a token to register with**: `writeDirectConfig` (panel) writes `id`/`relay`/`relayPublic`/`localPort`/`tls` but **no `token`** — the token was "owned by the connector" (connector.mjs generates one), and no connector had ever run on Windows. `loadConfig()` required a non-empty token, found none, and idled silently: zero TCP attempts, zero REG. The native connector now **generates and persists a token** on first run (same contract as connector.mjs; the relay uses open registration) and registers immediately.
+- **relay.log now explains itself**: the config verdict (path, id, token presence, relay host) is logged whenever it changes, so an idle connector is diagnosable from the file alone.
+
 ## v2.7.1 (2026-12-26)
 
 ### Fixed
