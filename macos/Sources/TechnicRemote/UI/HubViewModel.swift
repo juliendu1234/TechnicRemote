@@ -304,7 +304,8 @@ final class HubViewModel {
         onChange?(makeState())
     }
 
-    /// Validates a typed remote ID and opens its relay viewer URL.
+    /// Validates a typed remote ID, checks the relay is reachable, and opens
+    /// its relay viewer URL.
     func connectByID(_ raw: String) {
         guard let body = DirectIDConfig.normalizeID(raw) else {
             performBatch { directConnectHint = AppLanguage.shared.t("direct.connectInvalid") }
@@ -314,8 +315,31 @@ final class HubViewModel {
             performBatch { directConnectHint = AppLanguage.shared.t("direct.relayMissing") }
             return
         }
-        performBatch { directConnectHint = nil }
-        NSWorkspace.shared.open(url)
+        // Probe the relay first: a dead relay would otherwise surface as a
+        // browser "server not found" page.
+        performBatch { directConnectHint = AppLanguage.shared.t("direct.relayChecking") }
+        Task.detached(priority: .userInitiated) {
+            let probe = DirectIDConfig.probeRelay(viewerURL: url)
+            let host = url.host ?? url.absoluteString
+            let port = String(url.port ?? (url.scheme?.lowercased() == "https" ? 443 : 80))
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                switch probe {
+                case .ok:
+                    performBatch { directConnectHint = nil }
+                    NSWorkspace.shared.open(url)
+                case .dnsFailed:
+                    performBatch {
+                        directConnectHint = AppLanguage.shared.t("direct.relayDnsFailed", ["host": host])
+                    }
+                case .unreachable:
+                    performBatch {
+                        directConnectHint = AppLanguage.shared.t(
+                            "direct.relayUnreachable", ["host": host, "port": port])
+                    }
+                }
+            }
+        }
     }
 
     /// Saves the relay spec typed in the Direct card and refreshes the state.

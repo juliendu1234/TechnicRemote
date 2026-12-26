@@ -73,12 +73,15 @@ enum DirectIDConfig {
         return info
     }
 
-    /// Parses a relay spec typed by the user and merges it into direct.json.
+    /// Saves the relay spec typed in the Direct card and merges it into direct.json.
     /// Accepted: `host`, `host:8444`, `https://assistance.example.com[:8443]`.
     /// Returns a localized error message, or nil on success.
     static func saveRelay(_ rawSpec: String) -> String? {
         let spec = rawSpec.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !spec.isEmpty else { return AppLanguage.shared.t("direct.relayFieldHint") }
+        // A machine ID (TIC-XXXXXX) typed into the relay field would produce a
+        // viewer URL on a host no DNS can resolve — catch it immediately.
+        guard !looksLikeID(spec) else { return AppLanguage.shared.t("direct.relayLooksLikeId") }
         guard let parsed = parseRelaySpec(spec) else {
             return AppLanguage.shared.t("direct.relayFieldHint")
         }
@@ -119,6 +122,83 @@ enum DirectIDConfig {
         if body.count == 9 && body.hasPrefix("TIC") { body.removeFirst(3) }
         guard body.count == 6, body.allSatisfy({ idAlphabetSet.contains($0) }) else { return nil }
         return body
+    }
+
+    /// True when the typed relay spec is actually a machine ID (TIC-XXXXXX)
+    /// rather than a relay address — a common mix-up between the two fields.
+    nonisolated static func looksLikeID(_ raw: String) -> Bool {
+        var s = raw
+        if let range = s.range(of: "https://", options: .caseInsensitive) {
+            s.removeSubrange(s.startIndex..<range.upperBound)
+        } else if let range = s.range(of: "http://", options: .caseInsensitive) {
+            s.removeSubrange(s.startIndex..<range.upperBound)
+        }
+        if let cut = s.firstIndex(where: { "/?:#:".contains($0) }) {
+            s = String(s[..<cut])
+        }
+        let flat = s.uppercased().filter { $0 != "-" && $0 != "." && !$0.isWhitespace }
+        guard flat.count == 9, flat.hasPrefix("TIC") else { return false }
+        let alphabet = Set("ACDEFGHJKLMNPQRSTUVWXYZ2345679")
+        return flat.dropFirst(3).allSatisfy { alphabet.contains($0) }
+    }
+
+    // MARK: - Relay probe
+
+    enum RelayProbe {
+        case ok
+        case dnsFailed
+        case unreachable
+    }
+
+    /// Reachability check of the relay's public endpoint (the exact URL the
+    /// browser is about to open), so a dead relay surfaces as a clear hint
+    /// instead of a browser "server not found" page. Pure POSIX sockets so it
+    /// can run off the main thread without any AppKit dependency.
+    nonisolated static func probeRelay(viewerURL url: URL, timeoutMs: Int32 = 2500) -> RelayProbe {
+        guard let host = url.host, !host.isEmpty else { return .unreachable }
+        let service = String(url.port ?? (url.scheme?.lowercased() == "https" ? 443 : 80))
+        var hints = addrinfo()
+        hints.ai_family = AF_UNSPEC
+        hints.ai_socktype = SOCK_STREAM
+        var info: UnsafeMutablePointer<addrinfo>?
+        guard getaddrinfo(host, service, &hints, &info) == 0, let first = info else {
+            return .dnsFailed
+        }
+        defer { freeaddrinfo(info) }
+
+        var connected: Int32 = -1
+        var current: UnsafeMutablePointer<addrinfo>? = first
+        while let p = current, connected < 0 {
+            let fd = socket(p.pointee.ai_family, p.pointee.ai_socktype, p.pointee.ai_protocol)
+            if fd >= 0 {
+                let flags = fcntl(fd, F_GETFL, 0)
+                _ = fcntl(fd, F_SETFL, flags | O_NONBLOCK)
+                if connect(fd, p.pointee.ai_addr, p.pointee.ai_addrlen) == 0 {
+                    connected = fd
+                    break
+                }
+                if errno == EINPROGRESS {
+                    var pfd = pollfd(fd: fd, events: Int16(POLLOUT), revents: 0)
+                    if poll(&pfd, 1, timeoutMs) > 0 {
+                        var soError: Int32 = 0
+                        var length = socklen_t(MemoryLayout<Int32>.size)
+                        if getsockopt(fd, SOL_SOCKET, SO_ERROR, &soError, &length) == 0, soError == 0 {
+                            connected = fd
+                            break
+                        }
+                    }
+                }
+                if connected < 0 {
+                    close(fd)
+                }
+            }
+            current = p.pointee.ai_next
+        }
+        if connected >= 0 {
+            close(connected)
+            return .ok
+        }
+        return .unreachable
     }
 
     // MARK: - Internals

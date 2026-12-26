@@ -102,6 +102,18 @@ extern bool directIdLoaded;
 void refreshDirectIdInfo();
 bool setDirectRelayConfig(const std::wstring &spec);
 std::wstring directViewerUrlFor(const std::wstring &remoteId);
+
+// True when the typed relay spec is actually a machine ID (TIC-XXXXXX) rather
+// than a relay address — a common mix-up between the two fields.
+bool looksLikeDirectIdSpec(const std::wstring &raw);
+
+// Reachability check of the relay's public endpoint before opening the
+// viewer URL in a browser, so a dead relay surfaces as a clear hint instead
+// of a browser "server not found" page.
+enum class DirectRelayProbe { Ok, DnsFailed, Unreachable };
+DirectRelayProbe probeDirectRelayUrl(const std::wstring &viewerUrl, std::wstring *hostOut,
+                                     uint16_t *portOut);
+
 enum VddID { VddInstall = 301, VddCancel = 302 };
 
 enum class ShareTab { Tailscale, Direct };

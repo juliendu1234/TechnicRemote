@@ -1,5 +1,7 @@
 #include "PanelState.h"
+#include "HttpClient.h"
 #include <windows.h>
+#include <winhttp.h>
 #include <bcrypt.h>
 #include <shlobj.h>
 #include <algorithm>
@@ -267,6 +269,79 @@ std::wstring directViewerUrlFor(const std::wstring &remoteId) {
     if (base.empty())
         return {};
     return base + L"/r/" + remoteId + L"/";
+}
+
+bool looksLikeDirectIdSpec(const std::wstring &raw) {
+    // Strip whitespace, an optional URL scheme and the :port/path suffix, then
+    // compare the flattened host against the machine-ID pattern (TIC-XXXXXX).
+    // A machine ID typed into the relay field is a common mix-up: the result
+    // would be a browser URL like http://tic-xxxxxx:8443/ that no DNS can
+    // resolve.
+    std::wstring s;
+    for (wchar_t ch : raw) {
+        if (ch == L' ' || ch == L'\t' || ch == L'\r' || ch == L'\n')
+            continue;
+        s += ch;
+    }
+    if (s.size() > 8 && _wcsnicmp(s.c_str(), L"https://", 8) == 0)
+        s = s.substr(8);
+    else if (s.size() > 7 && _wcsnicmp(s.c_str(), L"http://", 7) == 0)
+        s = s.substr(7);
+    size_t cut = s.find_first_of(L"/?:#");
+    if (cut != std::wstring::npos)
+        s = s.substr(0, cut);
+    std::wstring flat;
+    for (wchar_t ch : s) {
+        if (ch == L'-' || ch == L'.')
+            continue;
+        flat += static_cast<wchar_t>(towupper(ch));
+    }
+    if (flat.size() != 9 || flat.compare(0, 3, L"TIC") != 0)
+        return false;
+    return flat.find_first_not_of(kDirectIdAlphabet) == std::wstring::npos;
+}
+
+DirectRelayProbe probeDirectRelayUrl(const std::wstring &viewerUrl, std::wstring *hostOut,
+                                     uint16_t *portOut) {
+    // Crack the exact URL the browser is about to open so the probe checks the
+    // same host:port/scheme the viewer will use.
+    URL_COMPONENTSW uc{};
+    uc.dwStructSize = sizeof uc;
+    wchar_t hostBuf[512]{};
+    uc.lpszHostName = hostBuf;
+    uc.dwHostNameLength = ARRAYSIZE(hostBuf);
+    if (!WinHttpCrackUrl(viewerUrl.c_str(), 0, 0, &uc) || uc.dwHostNameLength == 0)
+        return DirectRelayProbe::Unreachable;
+    std::wstring host(uc.lpszHostName, uc.dwHostNameLength);
+    uint16_t port = static_cast<uint16_t>(uc.nPort);
+    bool secure = uc.nScheme == INTERNET_SCHEME_HTTPS;
+    if (hostOut) *hostOut = host;
+    if (portOut) *portOut = port;
+
+    // GET /status on the relay's public port. Any HTTP answer (200, 404, …)
+    // proves the relay is alive; TLS certificate problems also mean the server
+    // is reachable (the browser will warn but still load the page).
+    tv::http::RequestOptions opts{};
+    opts.method = L"GET";
+    opts.path = L"/status";
+    opts.secure = secure;
+    opts.maxBytes = 64 * 1024;
+    auto res = tv::http::requestDirect(host.c_str(), port, opts,
+                                       /*resolveTimeoutMs=*/1500, /*connectTimeoutMs=*/2500,
+                                       /*sendTimeoutMs=*/1000, /*recvTimeoutMs=*/1500);
+    if (res.transportOk && res.status > 0)
+        return DirectRelayProbe::Ok;
+    switch (res.winHttpError) {
+    case ERROR_WINHTTP_SECURE_CERT_CN_INVALID:   // 12037
+    case ERROR_WINHTTP_SECURE_CERT_DATE_INVALID: // 12038
+    case ERROR_WINHTTP_CLIENT_AUTH_CERT_NEEDED:  // 12044
+    case ERROR_WINHTTP_SECURE_FAILURE:           // 12157
+        return DirectRelayProbe::Ok;
+    case ERROR_WINHTTP_NAME_NOT_RESOLVED: // 12007
+        return DirectRelayProbe::DnsFailed;
+    default:
+        return DirectRelayProbe::Unreachable;
+    }
 }
 
 } // namespace panel_ui

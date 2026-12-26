@@ -7,6 +7,7 @@ Each release section is the single source of truth for GitHub Release notes (ext
 
 ### Highlights
 - **Configure the Technic Direct relay from the app**: The connect-by-ID popover (Windows) and the Direct card (macOS) now include a relay field when no relay is configured — type `host:8444` or `https://assistance.example.com` once and connection-by-ID works. The setting is written to `~/.technic-remote/direct.json` (connector token preserved). Clarified the unconfigured-relay hint in all 9 languages.
+- **Relay verified before opening the browser**: Connecting by ID now probes the relay's public endpoint (`/status`) first. If the relay address doesn't resolve or doesn't answer, the app shows a clear, localized error in the popover instead of opening a browser page like "server not found", and the relay field is pre-filled for correction. A machine ID (`TIC-XXXXXX`) typed into the relay field is rejected with a dedicated hint (it would produce an unresolvable `http://tic-xxxxxx:8443/` URL).
 - **Unique ID & connect-by-ID on macOS**: The macOS Direct card now shows the machine ID (`TIC-XXXXXX`, same `~/.technic-remote/direct.json` file as the connector) with a copy button, plus a connect-by-ID field. The Windows panel gained the same relay field and an optional build-time default relay (`TECHNIC_DIRECT_DEFAULT_RELAY` CMake option for Windows, `TechnicDirectDefaultRelay` Info.plist key on macOS) so custom forks can ship pre-configured.
 
 ## v2.5.1 (2026-12-26)

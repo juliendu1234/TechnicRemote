@@ -125,6 +125,43 @@ service.
    **jeton Direct** de la machine du client (comme en LAN) : c'est voulu — l'ID
    seul ne donne jamais l'accès.
 
+## Dépannage
+
+**Le navigateur affiche « Impossible de trouver l'adresse IP du serveur
+tic-xxxxxx »** (URL du type `http://tic-xxxxxx:8443/r/TIC-XXXXXX/`) : l'adresse
+enregistrée comme **relais** ne correspond à aucun serveur déployé. Causes
+fréquentes, dans l'ordre :
+
+1. **Le champ « Relais » contient l'ID de la machine au lieu de l'adresse du
+   relais.** L'ID (`TIC-XXXXXX`) se saisit dans le champ ID ; le champ Relais
+   attend l'adresse du serveur Technic Direct (ex.
+   `assistance.example.com` ou `https://assistance.example.com`). L'app
+   détecte désormais ce cas et refuse la valeur avec un message dédié.
+2. **Aucun relais n'a été déployé.** La connexion par ID *exige* un serveur
+   `relay-server.mjs` joignable des deux PC — sur un VPS public avec un nom de
+   domaine (usage réel), ou, pour un simple test entre 2 PC du même réseau :
+   lancez le relais sur l'un des PC (`node relay-server.mjs --public-port 8443
+   --control-port 8444`) et saisissez son adresse IP LAN (ex. `192.168.1.20`)
+   dans le champ Relais des deux applications.
+3. **Le relais tourne mais les ports sont fermés** : le champ Relais pointe
+   vers le port de contrôle 8444, le navigateur utilise le port public 8443 —
+   les deux doivent être ouverts dans le pare-feu du serveur relais.
+
+Depuis v2.5.2, l'app **vérifie le relais avant d'ouvrir le navigateur** :
+si l'adresse est introuvable ou le serveur injoignable, un message clair
+s'affiche dans la fenêtre de connexion et le champ Relais est pré-rempli pour
+correction, au lieu d'ouvrir une page d'erreur dans le navigateur.
+
+Rappel du chemin complet d'une session par ID (les 3 éléments doivent être en
+place) :
+
+```
+PC client  : Technic Remote host en mode Direct (port 7444)
+             + connector.mjs lancé avec --relay <relais>:8444 [--tls]
+Serveur    : relay-server.mjs joignable sur 8443 (public) et 8444 (contrôle)
+Technicien : app → « Se connecter à un ID » → champ Relais = <relais>
+```
+
 ## Sécurité — synthèse
 
 - Le connecteur n'ouvre **que des connexions sortantes** : rien n'est exposé

@@ -261,7 +261,9 @@ void paintDirectIdPopover(HWND w) {
         if (theme.dwFactory && theme.fmtSmall) {
             ComPtr<IDWriteTextLayout> layout;
             if (SUCCEEDED(theme.dwFactory->CreateTextLayout(hint.c_str(), UINT32(hint.size()), theme.fmtSmall.Get(),
-                                                            float(cw) - pad * 2.0f, pxf(34.0f), &layout))) {
+                                                            float(cw) - pad * 2.0f,
+                                                            pxf(dialogs.directIdNeedsRelay ? 58.0f : 46.0f),
+                                                            &layout))) {
                 layout->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP);
                 auto br = makeBrush(dialogs.directIdHintError ? RGB(224, 68, 62) : theme.muted);
                 theme.d2dRT->DrawTextLayout(D2D1::Point2F(pad, pxf(dialogs.directIdNeedsRelay ? 106.0f : 72.0f)),
@@ -372,6 +374,28 @@ LRESULT CALLBACK directIdProc(HWND w, UINT msg, WPARAM a, LPARAM b) {
     return DefWindowProcW(w, msg, a, b);
 }
 
+namespace {
+
+// Shared geometry/creation for the Direct-ID popover. The window is slightly
+// taller than the fields so multi-line error hints (unreachable relay, …)
+// stay fully visible.
+void showDirectIdPopoverFrame() {
+    RECT pr = controlScreenRect(DirConnectBtn);
+    MONITORINFO mi{sizeof mi};
+    GetMonitorInfoW(MonitorFromWindow(mainWindow, MONITOR_DEFAULTTONEAREST), &mi);
+    int w = px(300), h = dialogs.directIdNeedsRelay ? px(176) : px(134);
+    int x = std::clamp<int>(pr.left, mi.rcWork.left + 6, mi.rcWork.right - w - 6);
+    int y = pr.bottom + px(6);
+    if (y + h > mi.rcWork.bottom - 6)
+        y = std::max<int>(mi.rcWork.top + 6, pr.top - h - px(6));
+    dialogs.directIdWindow =
+        CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, directIdClass, L"",
+                        WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN, x, y, w, h, mainWindow, nullptr,
+                        GetModuleHandleW(nullptr), nullptr);
+}
+
+} // namespace
+
 void openDirectIdPopover() {
     if (dialogs.directIdWindow) {
         DestroyWindow(dialogs.directIdWindow);
@@ -384,18 +408,26 @@ void openDirectIdPopover() {
     dialogs.directIdHintText.clear();
     dialogs.directIdHintError = false;
     dialogs.directIdNeedsRelay = !directIdInfo.configured;
-    RECT pr = controlScreenRect(DirConnectBtn);
-    MONITORINFO mi{sizeof mi};
-    GetMonitorInfoW(MonitorFromWindow(mainWindow, MONITOR_DEFAULTTONEAREST), &mi);
-    int w = px(300), h = dialogs.directIdNeedsRelay ? px(152) : px(110);
-    int x = std::clamp<int>(pr.left, mi.rcWork.left + 6, mi.rcWork.right - w - 6);
-    int y = pr.bottom + px(6);
-    if (y + h > mi.rcWork.bottom - 6)
-        y = std::max<int>(mi.rcWork.top + 6, pr.top - h - px(6));
-    dialogs.directIdWindow =
-        CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, directIdClass, L"",
-                        WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN, x, y, w, h, mainWindow, nullptr,
-                        GetModuleHandleW(nullptr), nullptr);
+    showDirectIdPopoverFrame();
+}
+
+// Reopens the popover in relay-edit mode (relay field visible, pre-filled with
+// the current relay) and shows an error hint. Used when a saved relay turns
+// out to be unreachable: the user must be able to correct it.
+void reopenDirectIdPopoverWithRelay(const std::wstring &hint) {
+    if (dialogs.directIdWindow)
+        DestroyWindow(dialogs.directIdWindow);
+    if (dialogs.portWindow)
+        DestroyWindow(dialogs.portWindow);
+    dialogs.directIdNeedsRelay = true;
+    dialogs.directIdHintText = hint;
+    dialogs.directIdHintError = true;
+    showDirectIdPopoverFrame();
+    if (dialogs.directIdRelayEdit) {
+        const std::wstring &prefill = !directIdInfo.relay.empty() ? directIdInfo.relay
+                                                                 : directIdInfo.relayPublic;
+        SendMessageW(dialogs.directIdRelayEdit, WM_SETTEXT, 0, (LPARAM)prefill.c_str());
+    }
 }
 
 void applyDirectIdFromPopover() {
@@ -407,6 +439,14 @@ void applyDirectIdFromPopover() {
         auto relaySpec = getText(dialogs.directIdRelayEdit);
         if (relaySpec.find_first_not_of(L" \t\r\n") == std::wstring::npos) {
             dialogs.directIdHintText = T(tv::i18n::Key::DirectRelayFieldHint);
+            dialogs.directIdHintError = true;
+            InvalidateRect(dialogs.directIdWindow, nullptr, FALSE);
+            return;
+        }
+        // A machine ID (TIC-XXXXXX) typed into the relay field would produce a
+        // viewer URL on a host no DNS can resolve — catch it immediately.
+        if (looksLikeDirectIdSpec(relaySpec)) {
+            dialogs.directIdHintText = T(tv::i18n::Key::DirectRelayLooksLikeId);
             dialogs.directIdHintError = true;
             InvalidateRect(dialogs.directIdWindow, nullptr, FALSE);
             return;
@@ -447,6 +487,28 @@ void applyDirectIdFromPopover() {
         dialogs.directIdHintText = T(tv::i18n::Key::DirectRelayMissing);
         dialogs.directIdHintError = true;
         InvalidateRect(dialogs.directIdWindow, nullptr, FALSE);
+        return;
+    }
+    // Verify the relay answers before opening the browser: an unreachable
+    // relay would otherwise surface as a browser "server not found" page.
+    std::wstring relayHost;
+    uint16_t relayPort = 0;
+    auto probe = probeDirectRelayUrl(url, &relayHost, &relayPort);
+    if (probe != DirectRelayProbe::Ok) {
+        std::wstring msg = probe == DirectRelayProbe::DnsFailed
+            ? tv::i18n::format(T(tv::i18n::Key::DirectRelayDnsFailedFmt), L"{host}", relayHost)
+            : tv::i18n::format(
+                  tv::i18n::format(T(tv::i18n::Key::DirectRelayUnreachableFmt), L"{host}", relayHost),
+                  L"{port}", std::to_wstring(relayPort));
+        if (dialogs.directIdNeedsRelay) {
+            dialogs.directIdHintText = std::move(msg);
+            dialogs.directIdHintError = true;
+            InvalidateRect(dialogs.directIdWindow, nullptr, FALSE);
+        } else {
+            // Relay already configured (only the ID field was visible):
+            // reopen with the relay editor so the address can be corrected.
+            reopenDirectIdPopoverWithRelay(msg);
+        }
         return;
     }
     HWND owner = mainWindow;
