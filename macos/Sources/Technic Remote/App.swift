@@ -4,16 +4,16 @@ import Network
 
 @main
 @MainActor
-enum Technic RemoteApp {
+enum TechnicRemoteApp {
     static func main() {
         if CommandLine.arguments.contains("--daemon") {
             PrivilegedInputDaemon.run()
         }
-        if Technic RemoteCLI.shouldHandle(CommandLine.arguments) {
-            Technic RemoteCLI.run(CommandLine.arguments)
+        if TechnicRemoteCLI.shouldHandle(CommandLine.arguments) {
+            TechnicRemoteCLI.run(CommandLine.arguments)
         }
         if CommandLine.arguments.count == 1 {
-            Technic RemoteCLI.activateExistingIfRunning()
+            TechnicRemoteCLI.activateExistingIfRunning()
         }
         PlatformStatusCache.shared.invalidate()
         let app = NSApplication.shared

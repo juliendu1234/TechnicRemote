@@ -416,7 +416,7 @@ enum PrivilegedInputDaemon {
                 if refreshIfBinaryReplaced(clientFD) {
                     return
                 }
-                guard let peerUID = authenticatedTechnic RemotePeerUID(clientFD) else {
+                guard let peerUID = authenticatedTechnicRemotePeerUID(clientFD) else {
                     Darwin.close(clientFD)
                     continue
                 }
@@ -464,7 +464,7 @@ enum PrivilegedInputDaemon {
     }
 
     /// Ensures only a validly signed Technic Remote process for root or the active console user can submit HID events.
-    private static func authenticatedTechnic RemotePeerUID(_ fd: Int32) -> uid_t? {
+    private static func authenticatedTechnicRemotePeerUID(_ fd: Int32) -> uid_t? {
         guard let requirement = trustedPeerRequirement else { return nil }
         var token = audit_token_t()
         var len = socklen_t(MemoryLayout<audit_token_t>.size)

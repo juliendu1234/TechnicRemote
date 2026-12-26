@@ -1,7 +1,7 @@
 import AppKit
 import Foundation
 
-enum Technic RemoteCLI {
+enum TechnicRemoteCLI {
     private static let notRunningMsg = "Technic Remote is not running. Run `technic-remote start` first."
 
     static func shouldHandle(_ args: [String]) -> Bool {
