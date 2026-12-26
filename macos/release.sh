@@ -107,11 +107,7 @@ if [[ "$UNSIGNED" == "1" ]]; then
     codesign --force --sign "$SIGN_IDENTITY" "$dmg_path"
     codesign --verify --deep --strict "$app"
     echo "Ad-hoc signed (unsigned release):"
-    if [[ -f "$tar_xz_path" ]]; then
-        ls -lh "$dmg_path" "$zip_path" "$tar_xz_path"
-    else
-        ls -lh "$dmg_path" "$zip_path"
-    fi
+    ls -lh "$dmg_path"
 else
     codesign --force --sign "$SIGN_IDENTITY" --timestamp "$dmg_path"
 
