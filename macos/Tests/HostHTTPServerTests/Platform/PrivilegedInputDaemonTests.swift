@@ -2,7 +2,7 @@ import Darwin
 import Foundation
 import Security
 import XCTest
-@testable import Technic Remote
+@testable import TechnicRemote
 
 final class PrivilegedInputDaemonTests: XCTestCase {
     func testIsAuthorizedPeerUID() {

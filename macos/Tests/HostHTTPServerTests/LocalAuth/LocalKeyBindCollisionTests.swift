@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import Technic Remote
+@testable import TechnicRemote
 
 final class LocalKeyBindCollisionTests: XCTestCase {
     func testFailedBindPreservesRunningServerKey() async throws {

@@ -1,7 +1,7 @@
 import AppKit
 import Foundation
 import XCTest
-@testable import Technic Remote
+@testable import TechnicRemote
 
 final class TSAccessTUNTests: XCTestCase {
     private var tempDir: URL!

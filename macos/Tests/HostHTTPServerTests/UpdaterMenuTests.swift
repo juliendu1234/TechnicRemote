@@ -2,7 +2,7 @@ import AppKit
 import CommonCrypto
 import Foundation
 import XCTest
-@testable import Technic Remote
+@testable import TechnicRemote
 
 extension AppUpdater {
     @discardableResult

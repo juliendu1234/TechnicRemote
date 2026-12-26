@@ -2,7 +2,7 @@ import CoreImage.CIFilterBuiltins
 import Darwin
 import Foundation
 import XCTest
-@testable import Technic Remote
+@testable import TechnicRemote
 
 final class DirectShortTokenTests: XCTestCase {
     private var root: URL!

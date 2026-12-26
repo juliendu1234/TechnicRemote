@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 import XCTest
-@testable import Technic Remote
+@testable import TechnicRemote
 
 @MainActor
 final class PlatformTextInputTests: XCTestCase {

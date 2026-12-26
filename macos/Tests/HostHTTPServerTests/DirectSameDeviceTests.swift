@@ -1,7 +1,7 @@
 import Darwin
 import Foundation
 import XCTest
-@testable import Technic Remote
+@testable import TechnicRemote
 
 final class DirectSameDeviceTests: XCTestCase {
     private var root: URL!

@@ -2,7 +2,7 @@ import AppKit
 import CoreGraphics
 import Foundation
 import XCTest
-@testable import Technic Remote
+@testable import TechnicRemote
 
 final class NativeFileDragTests: XCTestCase {
     func testRunEventSequenceAlwaysPostsMouseUpWhenSessionFailsToStart() async {
