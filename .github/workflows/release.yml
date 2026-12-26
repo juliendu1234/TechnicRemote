@@ -545,8 +545,8 @@ jobs:
           done
           [[ -f "release-artifacts/technic-remote_${V}_amd64.deb" ]] && cp "release-artifacts/technic-remote_${V}_amd64.deb" "latest-aliases/technic-remote-amd64.deb"
           [[ -f "release-artifacts/technic-remote_${V}_arm64.deb" ]] && cp "release-artifacts/technic-remote_${V}_arm64.deb" "latest-aliases/technic-remote-arm64.deb"
-          (cd release-artifacts && shopt -s nullglob && sha256sum Technic Remote-* technic-remote-*.pkg.tar.zst technic-remote_*.deb > SHA256SUMS.txt)
-          (cd latest-aliases && shopt -s nullglob && for f in Technic Remote-* technic-remote-*; do sha256sum "$f" > "${f}.sha256"; done)
+          (cd release-artifacts && shopt -s nullglob && sha256sum "Technic Remote-"* technic-remote-*.pkg.tar.zst technic-remote_*.deb > SHA256SUMS.txt)
+          (cd latest-aliases && shopt -s nullglob && for f in "Technic Remote-"* technic-remote-*; do sha256sum "$f" > "${f}.sha256"; done)
           ls -la release-artifacts latest-aliases
 
       - name: Create GitHub Release
