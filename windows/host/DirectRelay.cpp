@@ -90,11 +90,12 @@ RelayConfig loadConfig() {
     if (relay.empty()) relay = kOfficialRelay;
     // Strip an optional scheme and path, then split host:port.
     {
-        const std::string schemes[] = {"https://", "http://"};
-        for (const auto* scheme : schemes) {
-            if (relay.size() > std::strlen(scheme) &&
-                _strnicmp(relay.c_str(), scheme, std::strlen(scheme)) == 0) {
-                relay = relay.substr(std::strlen(scheme));
+        const char* schemes[] = {"https://", "http://"};
+        for (const char* scheme : schemes) {
+            const size_t len = std::strlen(scheme);
+            if (relay.size() > len &&
+                _strnicmp(relay.c_str(), scheme, len) == 0) {
+                relay = relay.substr(len);
                 break;
             }
         }
