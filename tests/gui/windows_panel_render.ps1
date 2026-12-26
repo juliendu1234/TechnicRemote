@@ -50,6 +50,22 @@ public static class PanelPixels {
 New-Item -ItemType Directory -Force $CaptureDirectory | Out-Null
 $server = [MockHostServer]::new()
 $activeSession = $null
+
+# Screen captures in headless CI sessions can race with DWM compositing
+# (first attempt may return an all-background frame). Retry a few times.
+function Capture-WithRetry($hwnd, $path) {
+    for ($attempt = 1; $attempt -le 6; $attempt++) {
+        try {
+            [void][PanelPixels]::SetForegroundWindow($hwnd)
+            Start-Sleep -Milliseconds 150
+            [PanelPixels]::Capture($hwnd, $path)
+            return
+        } catch {
+            if ($attempt -eq 6) { throw }
+            Start-Sleep -Milliseconds 250
+        }
+    }
+}
 try {
     $activeSession = Start-IsolatedPanel -Port $server.Port
     $hwnd = $activeSession.Hwnd
@@ -60,7 +76,7 @@ try {
         [void][WinGuiHarness]::MoveWindow($hwnd, 20, 20, (520 * $dpiValue / 96), (460 * $dpiValue / 96), $true)
         [void][PanelPixels]::RedrawWindow($hwnd, [IntPtr]::Zero, [IntPtr]::Zero, 0x101)
         Start-Sleep -Milliseconds 100
-        [PanelPixels]::Capture($hwnd, (Join-Path $CaptureDirectory "panel-$dpiValue.png"))
+        Capture-WithRetry $hwnd (Join-Path $CaptureDirectory "panel-$dpiValue.png")
     }
     [void][WinGuiHarness]::SendDpiChanged($hwnd, 96, 3000)
     [void][PanelPixels]::RedrawWindow($hwnd, [IntPtr]::Zero, [IntPtr]::Zero, 0x101)
@@ -71,7 +87,7 @@ try {
         [void][WinGuiHarness]::MoveWindow($hwnd, 20, 20, (500 + $i % 7), (400 + $i % 11), $true)
         [void][WinGuiHarness]::SendWheel($hwnd, $(if ($i % 2) { 120 } else { -120 }), 3000)
         [void][PanelPixels]::RedrawWindow($hwnd, [IntPtr]::Zero, [IntPtr]::Zero, 0x101)
-        [PanelPixels]::Capture($hwnd, $null)
+        Capture-WithRetry $hwnd $null
     }
     $after = [WinGuiHarness]::GetGuiResources($activeSession.Proc.Handle, 0)
     if ($after -ne $before) { throw "Panel GDI handle count changed: $before -> $after" }

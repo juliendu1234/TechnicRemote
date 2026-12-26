@@ -67,7 +67,7 @@ if [[ "$configuration" == "release" ]]; then
     fi
     rm -rf "$ld_probe_dir"
 fi
-swift build -c "$configuration" --arch "$arch" --product Technic Remote "${build_flags[@]}"
+swift build -c "$configuration" --arch "$arch" --product "Technic Remote" "${build_flags[@]}"
 products=$(swift build -c "$configuration" --arch "$arch" --show-bin-path)
 app="$PWD/.build/Technic Remote.app"
 
