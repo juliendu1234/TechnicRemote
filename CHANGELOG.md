@@ -3,6 +3,11 @@
 All notable changes to Technic Remote are documented in this file.
 Each release section is the single source of truth for GitHub Release notes (extracted via `python3 scripts/extract-changelog.py <version>`).
 
+## v2.6.1 (2026-12-26)
+
+### Changed
+- **10-digit IDs only**: the legacy `TIC-XXXXXX` format is fully removed. Machines still carrying a legacy ID get a **fresh 10-digit ID automatically** on first launch (Windows panel, macOS app and connector.mjs all regenerate and persist it — the connector token is preserved). The connect-by-ID field only accepts 10 digits now.
+
 ## v2.6.0 (2026-12-26)
 
 ### Highlights

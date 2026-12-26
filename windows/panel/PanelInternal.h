@@ -86,10 +86,10 @@ enum ID {
 enum PortPopID { PortEdit = 151, PortApply = 152 };
 enum DirectIdPopID { DirectIdEdit = 161, DirectIdApply = 162, DirectIdRelayEdit = 163 };
 
-// Technic Direct unique machine ID (TIC-XXXXXX), read from the connector
+// Technic Direct unique machine ID (10 digits), read from the connector
 // config file %USERPROFILE%\\.technic-remote\\direct.json.
 struct DirectIdInfo {
-    std::wstring id;          // "TIC-XXXXXX" (empty when unavailable)
+    std::wstring id;          // 10 digits (empty when unavailable)
     std::wstring relay;       // control endpoint "host:port"
     std::wstring relayPublic; // optional public viewer base URL, e.g. https://relay.example.com
     bool tls = false;
@@ -103,7 +103,7 @@ void refreshDirectIdInfo();
 bool setDirectRelayConfig(const std::wstring &spec);
 std::wstring directViewerUrlFor(const std::wstring &remoteId);
 
-// True when the typed relay spec is actually a machine ID (TIC-XXXXXX) rather
+// True when the typed relay spec is actually a machine ID (10 digits) rather
 // than a relay address — a common mix-up between the two fields.
 bool looksLikeDirectIdSpec(const std::wstring &raw);
 

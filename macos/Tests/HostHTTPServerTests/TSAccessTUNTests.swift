@@ -211,7 +211,7 @@ final class TSAccessTUNTests: XCTestCase {
                 directInterfaces: [],
                 selectedDirectAddress: "",
                 directError: nil,
-                directID: directEnabled ? "TIC-TEST01" : nil,
+                directID: directEnabled ? "1234567890" : nil,
                 directRelayConfigured: directEnabled,
                 directConnectHint: nil,
                 directCopied: false,

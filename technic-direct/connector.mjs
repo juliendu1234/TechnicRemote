@@ -73,6 +73,8 @@ cfg.localPort = parseInt(argValue('local-port', String(cfg.localPort || 7444)), 
 cfg.tls = argBool('tls') || Boolean(cfg.tls);
 
 let saveWarning = '';
+// IDs are 10 digits only; a legacy TIC-XXXXXX ID is replaced by a fresh one.
+if (cfg.id && !/^\d{10}$/.test(cfg.id)) cfg.id = '';
 if (!cfg.id) cfg.id = generateId();
 if (!cfg.token) cfg.token = crypto.randomBytes(24).toString('hex');
 if (!cfg.relay) {

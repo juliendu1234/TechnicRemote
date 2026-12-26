@@ -426,31 +426,22 @@ void applyDirectIdFromPopover() {
     if (!dialogs.directIdWindow)
         return;
     auto raw = getText(dialogs.directIdEdit);
-    // Normalize: strip spaces/dashes, uppercase, optional legacy TIC- prefix.
+    // Normalize: strip spaces/dashes. Only a 10-digit run is accepted.
     std::wstring id;
     for (wchar_t ch : raw) {
         if (ch == L' ' || ch == L'\t' || ch == L'-')
             continue;
         id += static_cast<wchar_t>(towupper(ch));
     }
-    bool legacy = false;
-    if (id.size() == 9 && id.compare(0, 3, L"TIC") == 0) {
-        id = id.substr(3);
-        legacy = true;
-    } else if (id.size() == 10 && id.compare(0, 4, L"TIC-") == 0) {
-        id = id.substr(4);
-        legacy = true;
-    }
-    bool valid = legacy
-        ? (id.size() == 6 && id.find_first_not_of(kDirectIdAlphabet) == std::wstring::npos)
-        : (id.size() == 10 && id.find_first_not_of(L"0123456789") == std::wstring::npos);
+    const bool valid = id.size() == 10 &&
+        id.find_first_not_of(L"0123456789") == std::wstring::npos;
     if (!valid) {
         dialogs.directIdHintText = T(tv::i18n::Key::DirectInvalidId);
         dialogs.directIdHintError = true;
         InvalidateRect(dialogs.directIdWindow, nullptr, FALSE);
         return;
     }
-    std::wstring fullId = legacy ? L"TIC-" + id : id;
+    std::wstring fullId = id;
     std::wstring url = directViewerUrlFor(fullId);
     if (url.empty()) {
         dialogs.directIdHintText = T(tv::i18n::Key::DirectRelayMissing);

@@ -197,13 +197,12 @@ void refreshDirectIdInfo() {
     std::transform(info.id.begin(), info.id.end(), info.id.begin(), ::towupper);
     const bool digitsOnly = info.id.size() == 10 &&
         info.id.find_first_not_of(L"0123456789") == std::wstring::npos;
-    const bool legacyId = info.id.size() == 10 && info.id.compare(0, 4, L"TIC-") == 0;
-    if (!digitsOnly && !legacyId)
+    // IDs are 10 digits only. A legacy TIC-XXXXXX ID (or anything else) is
+    // dropped and a fresh 10-digit ID is minted and persisted — the machine
+    // gets a new ID on first launch of a v2.6.1+ build.
+    if (!digitsOnly)
         info.id.clear();
-    if (info.id.empty() && !fileExists) {
-        // First run on this machine: mint a stable unique ID so the panel can
-        // always display it. The connector reuses it from the same file. Never
-        // rewrite an existing config — the connector owns its token there.
+    if (info.id.empty()) {
         info.id = generateMachineId();
         writeDirectConfig(info.id, info.relay, info.relayPublic, info.tls, 7444);
     }

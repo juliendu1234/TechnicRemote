@@ -50,10 +50,10 @@ enum DirectIDConfig {
             info.localPort = obj["localPort"] as? Int ?? 7444
         }
 
-        if info.id.isEmpty && !fileExists {
-            // First launch: mint a stable unique ID so the app can always
-            // display it. Never rewrite an existing config — the connector
-            // owns its token there.
+        if info.id.isEmpty {
+            // First launch, or a legacy TIC-XXXXXX ID that is no longer
+            // valid: mint a fresh 10-digit ID and persist it. The connector
+            // token in the same file is preserved by write().
             info.id = generateID()
             write(info)
         }
@@ -115,16 +115,13 @@ enum DirectIDConfig {
         return URL(string: "\(base)/r/\(remoteID)/")
     }
 
-    /// Normalizes a typed ID (strips spaces/dashes, uppercases, accepts the
-    /// legacy TIC- prefix). Returns the full canonical ID — a run of 10
-    /// digits, or the legacy `TIC-XXXXXX` form — or nil when invalid.
+    /// Normalizes a typed ID (strips spaces/dashes). Returns the canonical
+    /// 10-digit ID, or nil when invalid. Legacy `TIC-XXXXXX` IDs are no
+    /// longer accepted.
     static func normalizeID(_ raw: String) -> String? {
-        var body = raw.uppercased().filter { $0 != " " && $0 != "-" && $0 != "\t" }
-        if body.count == 9 && body.hasPrefix("TIC") { body = "TIC-" + body.dropFirst(3) }
-        if body.count == 10, body.allSatisfy({ $0.isNumber }) { return body }
-        if body.count == 10, body.hasPrefix("TIC-"),
-           body.dropFirst(4).allSatisfy({ idAlphabetSet.contains($0) }) { return body }
-        return nil
+        let body = raw.uppercased().filter { $0 != " " && $0 != "-" && $0 != "\t" }
+        guard body.count == 10, body.allSatisfy({ $0.isNumber }) else { return nil }
+        return body
     }
 
     /// True when the typed relay spec is actually a machine ID (TIC-XXXXXX)
