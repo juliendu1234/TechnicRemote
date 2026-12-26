@@ -575,7 +575,6 @@ final class DirectShareCard: NSObject {
             field.font = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
             field.translatesAutoresizingMaskIntoConstraints = false
             field.heightAnchor.constraint(equalToConstant: 30).isActive = true
-            field.focusRingType = .standard
             field.lineBreakMode = .byClipping
             field.usesSingleLineMode = true
             field.cell?.isScrollable = true
