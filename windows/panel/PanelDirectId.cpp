@@ -6,6 +6,10 @@
 #include <cstdint>
 #include <cwctype>
 
+#ifndef TECHNIC_DIRECT_DEFAULT_RELAY
+#define TECHNIC_DIRECT_DEFAULT_RELAY L""
+#endif
+
 namespace panel_ui {
 
 DirectIdInfo directIdInfo{};
@@ -87,20 +91,85 @@ std::wstring generateMachineId() {
     return id;
 }
 
+// Parses a relay spec: "host", "host:8444" or "https://host[:8443]"/"http://host[:8444]".
+bool parseRelaySpec(const std::wstring &raw, std::wstring &relayOut, std::wstring &publicOut, bool &tlsOut) {
+    std::wstring s = raw;
+    // Trim
+    size_t a = s.find_first_not_of(L" \t\r\n");
+    if (a == std::wstring::npos) return false;
+    size_t b = s.find_last_not_of(L" \t\r\n");
+    s = s.substr(a, b - a + 1);
+    if (s.empty() || s.size() > 260 || s.find(L' ') != std::wstring::npos) return false;
+
+    auto isHttp = false, isHttps = false;
+    if (s.size() > 8 && _wcsnicmp(s.c_str(), L"https://", 8) == 0) { isHttps = true; }
+    else if (s.size() > 7 && _wcsnicmp(s.c_str(), L"http://", 7) == 0) { isHttp = true; }
+
+    if (isHttp || isHttps) {
+        std::wstring rest = s.substr(isHttps ? 8 : 7);
+        size_t slash = rest.find_first_of(L"/?#");
+        if (slash != std::wstring::npos) rest = rest.substr(0, slash);
+        if (rest.empty()) return false;
+        std::wstring host, port;
+        size_t colon = rest.rfind(L':');
+        if (colon != std::wstring::npos) {
+            host = rest.substr(0, colon);
+            port = rest.substr(colon + 1);
+            if (port.empty() || port.find_first_not_of(L"0123456789") != std::wstring::npos) return false;
+            int p = _wtoi(port.c_str());
+            if (p <= 0 || p > 65535) return false;
+        } else {
+            host = rest;
+        }
+        relayOut = host + (port.empty() ? L":8444" : L":" + port);
+        publicOut = s;
+        while (!publicOut.empty() && publicOut.back() == L'/') publicOut.pop_back();
+        tlsOut = isHttps;
+        return true;
+    }
+
+    std::wstring host, port;
+    size_t colon = s.rfind(L':');
+    if (colon != std::wstring::npos) {
+        host = s.substr(0, colon);
+        port = s.substr(colon + 1);
+        if (port.empty() || port.find_first_not_of(L"0123456789") != std::wstring::npos) return false;
+        int p = _wtoi(port.c_str());
+        if (p <= 0 || p > 65535) return false;
+    } else {
+        host = s;
+    }
+    if (host.empty()) return false;
+    for (wchar_t ch : host) {
+        if (!((ch >= L'A' && ch <= L'Z') || (ch >= L'a' && ch <= L'z') || (ch >= L'0' && ch <= L'9') ||
+              ch == L'.' || ch == L'-'))
+            return false;
+    }
+    relayOut = port.empty() ? host : host + L":" + port;
+    publicOut.clear();
+    tlsOut = false;
+    return true;
+}
+
 bool writeDirectConfig(const std::wstring &id, const std::wstring &relay, const std::wstring &relayPublic,
                        bool tls, int localPort) {
     auto path = directConfigPath();
     if (path.empty()) return false;
     auto dir = directConfigDir();
     CreateDirectoryW(dir.c_str(), nullptr);
-    std::string json = "{\n";
-    json += "  \"id\": \"" + utf8(id) + "\",\n";
-    json += "  \"relay\": \"" + utf8(relay) + "\",\n";
-    json += "  \"relayPublic\": \"" + utf8(relayPublic) + "\",\n";
-    json += "  \"localPort\": " + std::to_string(localPort) + ",\n";
-    json += "  \"tls\": ";
-    json += tls ? "true" : "false";
-    json += "\n}\n";
+    // Read-modify-write so the connector's token (and any future keys) survive.
+    std::string json;
+    {
+        std::string raw = readFileUtf8(path);
+        auto doc = tv::MutJsonDoc::parseObjectOrEmpty(raw);
+        auto root = doc.root();
+        if (utf8(id).size() == 10) root.set("id", utf8(id));
+        root.set("relay", utf8(relay));
+        root.set("relayPublic", utf8(relayPublic));
+        root.set("localPort", localPort);
+        root.set("tls", tls);
+        json = doc.dump(/*pretty=*/true);
+    }
     return writeFileUtf8Atomic(path, json);
 }
 
@@ -132,8 +201,43 @@ void refreshDirectIdInfo() {
         writeDirectConfig(info.id, info.relay, info.relayPublic, info.tls, 7444);
     }
     info.configured = !info.relay.empty() || !info.relayPublic.empty();
+    if (!info.configured) {
+        // Build-time default relay (e.g. set via TECHNIC_DIRECT_DEFAULT_RELAY
+        // in windows/CMakeLists.txt). Applied and persisted so the connector
+        // picks it up on its next start.
+        std::wstring relay, relayPublic;
+        bool tls = false;
+        if (parseRelaySpec(TECHNIC_DIRECT_DEFAULT_RELAY, relay, relayPublic, tls)) {
+            info.relay = relay;
+            info.relayPublic = relayPublic;
+            info.tls = tls;
+            info.fromDefaultRelay = true;
+            info.configured = true;
+            if (fileExists || !info.id.empty())
+                writeDirectConfig(info.id, info.relay, info.relayPublic, info.tls, 7444);
+        }
+    }
     directIdInfo = std::move(info);
     directIdLoaded = true;
+}
+
+bool setDirectRelayConfig(const std::wstring &spec) {
+    std::wstring relay, relayPublic;
+    bool tls = false;
+    if (!parseRelaySpec(spec, relay, relayPublic, tls))
+        return false;
+    if (!directIdLoaded)
+        refreshDirectIdInfo();
+    if (directIdInfo.id.empty())
+        directIdInfo.id = generateMachineId();
+    if (!writeDirectConfig(directIdInfo.id, relay, relayPublic, tls, directIdInfo.localPort))
+        return false;
+    directIdInfo.relay = relay;
+    directIdInfo.relayPublic = relayPublic;
+    directIdInfo.tls = tls;
+    directIdInfo.fromDefaultRelay = false;
+    directIdInfo.configured = true;
+    return true;
 }
 
 std::wstring directViewerUrlFor(const std::wstring &remoteId) {

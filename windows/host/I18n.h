@@ -134,6 +134,7 @@ enum class Key {
     DirectIdHint,
     DirectInvalidId,
     DirectRelayMissing,
+    DirectRelayFieldHint,
 
     // English-only technical errors (non-English tables omit these and fall back to kEn)
     DirectStatusNoInterface,

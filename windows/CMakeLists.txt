@@ -183,6 +183,14 @@ tv_add_version_rc(TechnicRemote "Technic Remote" "Technic Remote" "Technic Remot
 target_include_directories(TechnicRemote PRIVATE host panel installer ../shared)
 target_link_libraries(TechnicRemote PRIVATE host comctl32 d2d1 dwrite uiautomationcore userenv)
 set_target_properties(TechnicRemote PROPERTIES OUTPUT_NAME "Technic Remote")
+# Technic Direct: optional build-time default relay (control endpoint). When
+# set, the panel applies it on first launch (persisted in
+# %USERPROFILE%\.technic-remote\direct.json) so connection-by-ID works without
+# manual configuration. Format: "host", "host:8444" or "https://relay.example.com".
+set(TECHNIC_DIRECT_DEFAULT_RELAY "" CACHE STRING "Default Technic Direct relay (host, host:8444 or https://relay.example.com)")
+if(TECHNIC_DIRECT_DEFAULT_RELAY)
+  target_compile_definitions(TechnicRemote PRIVATE "TECHNIC_DIRECT_DEFAULT_RELAY=L\"${TECHNIC_DIRECT_DEFAULT_RELAY}\"")
+endif()
 
 add_executable(technic-remote-cli host/cli/CliMain.c)
 tv_add_version_rc(technic-remote-cli "Technic Remote CLI" "technic-remote" "technic-remote.com")

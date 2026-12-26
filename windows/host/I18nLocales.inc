@@ -93,7 +93,8 @@ constexpr char kZhHansBlob[] =
     "通过 ID 连接\0"
     "输入远程电脑上显示的 ID（TIC-XXXXXX）。\0"
     "ID 无效。正确格式：TIC-XXXXXX。\0"
-    "尚未配置 Technic Direct 中继。请用 --relay 启动连接器以启用 ID 连接。\0";
+    "尚未配置 Technic Direct 中继。请在下方填写（如 assistance.example.com:8444）以启用 ID 连接。\0"
+    "中继（host:8444 或 https://assistance.example.com）\0";
 
 
 constexpr char kZhHantBlob[] =
@@ -191,7 +192,8 @@ constexpr char kZhHantBlob[] =
     "透過 ID 連線\0"
     "輸入遠端電腦上顯示的 ID（TIC-XXXXXX）。\0"
     "ID 無效。正確格式：TIC-XXXXXX。\0"
-    "尚未設定 Technic Direct 中繼。請用 --relay 啟動連接器以啟用 ID 連線。\0";
+    "尚未設定 Technic Direct 中繼。請在下方填寫（如 assistance.example.com:8444）以啟用 ID 連線。\0"
+    "中繼（host:8444 或 https://assistance.example.com）\0";
 
 
 constexpr char kJaBlob[] =
@@ -289,7 +291,8 @@ constexpr char kJaBlob[] =
     "ID で接続\0"
     "リモート PC に表示されている ID（TIC-XXXXXX）を入力してください。\0"
     "ID が無効です。形式：TIC-XXXXXX。\0"
-    "Technic Direct リレーが未設定です。--relay を付けてコネクタを起動すると ID 接続が有効になります。\0";
+    "Technic Direct リレーが未設定です。下に入力（例：assistance.example.com:8444）すると ID 接続が有効になります。\0"
+    "リレー（host:8444 または https://assistance.example.com）\0";
 
 
 constexpr char kKoBlob[] =
@@ -387,7 +390,8 @@ constexpr char kKoBlob[] =
     "ID로 연결\0"
     "원격 PC에 표시된 ID(TIC-XXXXXX)를 입력하세요.\0"
     "잘못된 ID입니다. 형식: TIC-XXXXXX.\0"
-    "Technic Direct 릴레이가 구성되지 않았습니다. --relay 옵션으로 커넥터를 시작하면 ID 연결이 활성화됩니다.\0";
+    "Technic Direct 릴레이가 구성되지 않았습니다. 아래에 입력(예: assistance.example.com:8444)하면 ID 연결이 활성화됩니다.\0"
+    "릴레이(host:8444 또는 https://assistance.example.com)\0";
 
 
 constexpr char kDeBlob[] =
@@ -485,7 +489,8 @@ constexpr char kDeBlob[] =
     "Verbindung per ID\0"
     "Geben Sie die ID ein, die auf dem entfernten Computer angezeigt wird (TIC-XXXXXX).\0"
     "Ungültige ID. Erwartetes Format: TIC-XXXXXX.\0"
-    "Technic-Direct-Relais ist nicht konfiguriert. Starten Sie den Konnektor mit --relay, um die Verbindung per ID zu aktivieren.\0";
+    "Technic-Direct-Relais ist nicht konfiguriert. Unten eingeben (z. B. assistance.example.com:8444), um die Verbindung per ID zu aktivieren.\0"
+    "Relais (host:8444 oder https://assistance.example.com)\0";
 
 
 constexpr char kFrBlob[] =
@@ -583,7 +588,8 @@ constexpr char kFrBlob[] =
     "Connexion par ID\0"
     "Saisissez l’ID affiché sur l’ordinateur distant (TIC-XXXXXX).\0"
     "ID invalide. Format attendu : TIC-XXXXXX.\0"
-    "Le relais Technic Direct n’est pas configuré. Lancez le connecteur avec --relay pour activer la connexion par ID.\0";
+    "Le relais Technic Direct n’est pas configuré. Renseignez-le ci-dessous (ex. assistance.example.com:8444) pour activer la connexion par ID.\0"
+    "Relais (host:8444 ou https://assistance.example.com)\0";
 
 
 constexpr char kEsBlob[] =
@@ -681,7 +687,8 @@ constexpr char kEsBlob[] =
     "Conexión por ID\0"
     "Introduce el ID mostrado en el equipo remoto (TIC-XXXXXX).\0"
     "ID no válido. Formato esperado: TIC-XXXXXX.\0"
-    "El relé de Technic Direct no está configurado. Inicie el conector con --relay para habilitar la conexión por ID.\0";
+    "El relé de Technic Direct no está configurado. Rellénelo abajo (p. ej. assistance.example.com:8444) para habilitar la conexión por ID.\0"
+    "Relé (host:8444 o https://assistance.example.com)\0";
 
 
 constexpr char kPtBlob[] =
@@ -779,4 +786,5 @@ constexpr char kPtBlob[] =
     "Conexão por ID\0"
     "Digite o ID exibido no computador remoto (TIC-XXXXXX).\0"
     "ID inválido. Formato esperado: TIC-XXXXXX.\0"
-    "O relay do Technic Direct não está configurado. Inicie o conector com --relay para habilitar a conexão por ID.\0";
+    "O relay do Technic Direct não está configurado. Preencha abaixo (ex. assistance.example.com:8444) para habilitar a conexão por ID.\0"
+    "Relay (host:8444 ou https://assistance.example.com)\0";

@@ -31,6 +31,9 @@ struct HubState: Equatable {
     let directInterfaces: [DirectNetworkInterface]
     let selectedDirectAddress: String
     let directError: String?
+    let directID: String?
+    let directRelayConfigured: Bool
+    let directConnectHint: String?
     let directCopied: Bool
     let shareTab: HubViewModel.ShareTab
     let aiCopiedTarget: AICopyTarget?
@@ -175,6 +178,16 @@ final class HubViewModel {
     var directCopied = false {
         didSet { if directCopied != oldValue { notifyChange() } }
     }
+    // Technic Direct unique machine ID / relay configuration (~/.technic-remote/direct.json)
+    private(set) var directIDInfo = DirectIDConfig.Info() {
+        didSet {
+            if directIDInfo != directIDInfo_oldValue { notifyChange() }
+        }
+    }
+    private var directIDInfo_oldValue = DirectIDConfig.Info()
+    var directConnectHint: String? {
+        didSet { if directConnectHint != oldValue { notifyChange() } }
+    }
     var shareTab: ShareTab = (UserDefaults.standard.string(forKey: "ShareTab") == "direct" ? .direct : .tailscale) {
         didSet {
             #if !TECHNIC_REMOTE_RELEASE_APP || TECHNIC_REMOTE_UI_TEST
@@ -228,6 +241,9 @@ final class HubViewModel {
         self.onOpenPeer = onOpenPeer
         self.onPeersUpdated = onPeersUpdated
         self.readRecent = readRecent
+        self.directIDInfo_oldValue = directIDInfo
+        directIDInfo = DirectIDConfig.load()
+        self.directIDInfo_oldValue = directIDInfo
         refreshLocal(status: initialStatus)
     }
 
@@ -270,6 +286,9 @@ final class HubViewModel {
             selectedDirectAddress: selectedDirectAddress,
             directError: directError,
             directCopied: directCopied,
+            directID: directIDInfo.id.isEmpty ? nil : directIDInfo.id,
+            directRelayConfigured: directIDInfo.configured,
+            directConnectHint: directConnectHint,
             shareTab: shareTab,
             aiCopiedTarget: aiCopiedTarget,
             updaterState: updater.state,
@@ -283,6 +302,34 @@ final class HubViewModel {
             return
         }
         onChange?(makeState())
+    }
+
+    /// Validates a typed remote ID and opens its relay viewer URL.
+    func connectByID(_ raw: String) {
+        guard let body = DirectIDConfig.normalizeID(raw) else {
+            performBatch { directConnectHint = AppLanguage.shared.t("direct.connectInvalid") }
+            return
+        }
+        guard let url = DirectIDConfig.viewerURL(for: "TIC-" + body, info: directIDInfo) else {
+            performBatch { directConnectHint = AppLanguage.shared.t("direct.relayMissing") }
+            return
+        }
+        performBatch { directConnectHint = nil }
+        NSWorkspace.shared.open(url)
+    }
+
+    /// Saves the relay spec typed in the Direct card and refreshes the state.
+    func saveDirectRelay(_ raw: String) {
+        let error = DirectIDConfig.saveRelay(raw)
+        performBatch {
+            if let error {
+                directConnectHint = error
+            } else {
+                directIDInfo_oldValue = directIDInfo
+                directIDInfo = DirectIDConfig.load()
+                directConnectHint = nil
+            }
+        }
     }
 
     func performBatch(_ updates: () -> Void) {

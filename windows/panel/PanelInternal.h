@@ -84,7 +84,7 @@ enum ID {
     PeersTitle, EmptyLabel, FirstPeer
 };
 enum PortPopID { PortEdit = 151, PortApply = 152 };
-enum DirectIdPopID { DirectIdEdit = 161, DirectIdApply = 162 };
+enum DirectIdPopID { DirectIdEdit = 161, DirectIdApply = 162, DirectIdRelayEdit = 163 };
 
 // Technic Direct unique machine ID (TIC-XXXXXX), read from the connector
 // config file %USERPROFILE%\\.technic-remote\\direct.json.
@@ -94,10 +94,13 @@ struct DirectIdInfo {
     std::wstring relayPublic; // optional public viewer base URL, e.g. https://relay.example.com
     bool tls = false;
     bool configured = false;  // true when a relay endpoint is present
+    bool fromDefaultRelay = false; // relay applied from the build-time default
+    int localPort = 7444;
 };
 extern DirectIdInfo directIdInfo;
 extern bool directIdLoaded;
 void refreshDirectIdInfo();
+bool setDirectRelayConfig(const std::wstring &spec);
 std::wstring directViewerUrlFor(const std::wstring &remoteId);
 enum VddID { VddInstall = 301, VddCancel = 302 };
 
@@ -147,6 +150,8 @@ struct DialogState {
     bool portApplying = false;
 
     HWND directIdWindow = nullptr, directIdEdit = nullptr, directIdApplyBtn = nullptr;
+    HWND directIdRelayEdit = nullptr;
+    bool directIdNeedsRelay = false;
     HFONT directIdMonoFont = nullptr;
     std::wstring directIdHintText;
     bool directIdHintError = false;

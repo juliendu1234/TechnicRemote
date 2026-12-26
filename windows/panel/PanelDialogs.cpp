@@ -249,19 +249,23 @@ void paintDirectIdPopover(HWND w) {
         drawText(T(tv::i18n::Key::DirectConnectPopoverTitle), theme.fmtSemiBold.Get(), pad, pxf(12.0f),
                  float(cw) - pad * 2.0f, pxf(18.0f), theme.ink);
 
-        // Rounded frame behind the ID edit field
-        fillRoundRect(pad, pxf(36.0f), float(cw) - pad * 2.0f, pxf(28.0f), pxf(7.0f), theme.bg, theme.line, 1.0f, 1.0f);
+        // Rounded frame behind the ID edit field (and the relay field when needed)
+        if (dialogs.directIdNeedsRelay)
+            fillRoundRect(pad, pxf(36.0f), float(cw) - pad * 2.0f, pxf(28.0f), pxf(7.0f), theme.bg, theme.line, 1.0f, 1.0f);
+        fillRoundRect(pad, pxf(dialogs.directIdNeedsRelay ? 70.0f : 36.0f), float(cw) - pad * 2.0f, pxf(28.0f), pxf(7.0f),
+                      theme.bg, theme.line, 1.0f, 1.0f);
 
-        std::wstring hint =
-            dialogs.directIdHintText.empty() ? T(tv::i18n::Key::DirectIdHint) : dialogs.directIdHintText;
+        std::wstring hint = dialogs.directIdHintText.empty()
+            ? (dialogs.directIdNeedsRelay ? T(tv::i18n::Key::DirectRelayFieldHint) : T(tv::i18n::Key::DirectIdHint))
+            : dialogs.directIdHintText;
         if (theme.dwFactory && theme.fmtSmall) {
             ComPtr<IDWriteTextLayout> layout;
             if (SUCCEEDED(theme.dwFactory->CreateTextLayout(hint.c_str(), UINT32(hint.size()), theme.fmtSmall.Get(),
                                                             float(cw) - pad * 2.0f, pxf(34.0f), &layout))) {
                 layout->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP);
                 auto br = makeBrush(dialogs.directIdHintError ? RGB(224, 68, 62) : theme.muted);
-                theme.d2dRT->DrawTextLayout(D2D1::Point2F(pad, pxf(72.0f)), layout.Get(), br.Get(),
-                                            D2D1_DRAW_TEXT_OPTIONS_CLIP);
+                theme.d2dRT->DrawTextLayout(D2D1::Point2F(pad, pxf(dialogs.directIdNeedsRelay ? 106.0f : 72.0f)),
+                                            layout.Get(), br.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
             }
         }
         theme.d2dRT->EndDraw();
@@ -281,13 +285,18 @@ void layoutDirectIdControls(HWND w, int s) {
                                  L"Consolas");
     if (nextMono) {
         if (dialogs.directIdEdit) SendMessageW(dialogs.directIdEdit, WM_SETFONT, (WPARAM)nextMono, TRUE);
+        if (dialogs.directIdRelayEdit) SendMessageW(dialogs.directIdRelayEdit, WM_SETFONT, (WPARAM)nextMono, TRUE);
         if (dialogs.directIdMonoFont) DeleteObject(dialogs.directIdMonoFont);
         dialogs.directIdMonoFont = nextMono;
     }
+    const bool relayRow = dialogs.directIdNeedsRelay;
+    const int idY = relayRow ? 75 : 41;
     if (dialogs.directIdEdit)
-        MoveWindow(dialogs.directIdEdit, dpx(21), dpx(41), dpx(190), dpx(18), TRUE);
+        MoveWindow(dialogs.directIdEdit, dpx(21), dpx(idY), dpx(190), dpx(18), TRUE);
     if (dialogs.directIdApplyBtn)
-        MoveWindow(dialogs.directIdApplyBtn, dpx(219), dpx(36), dpx(60), dpx(28), TRUE);
+        MoveWindow(dialogs.directIdApplyBtn, dpx(219), dpx(idY - 5), dpx(60), dpx(28), TRUE);
+    if (dialogs.directIdRelayEdit)
+        MoveWindow(dialogs.directIdRelayEdit, dpx(21), dpx(41), dpx(258), dpx(18), TRUE);
     InvalidateRect(w, nullptr, TRUE);
 }
 } // namespace
@@ -296,6 +305,15 @@ LRESULT CALLBACK directIdProc(HWND w, UINT msg, WPARAM a, LPARAM b) {
     switch (msg) {
     case WM_CREATE: {
         applyPopoverDwmStyle(w);
+        if (dialogs.directIdNeedsRelay) {
+            dialogs.directIdRelayEdit = CreateWindowExW(
+                0, L"EDIT", L"",
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
+                0, 0, 1, 1, w, (HMENU)(INT_PTR)DirectIdRelayEdit,
+                GetModuleHandleW(nullptr), nullptr);
+            SendMessageW(dialogs.directIdRelayEdit, EM_SETCUEBANNER, TRUE,
+                         (LPARAM)T(tv::i18n::Key::DirectRelayFieldHint).c_str());
+        }
         dialogs.directIdEdit = CreateWindowExW(0, L"EDIT", L"",
                                                WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL | ES_UPPERCASE,
                                                0, 0, 1, 1, w, (HMENU)(INT_PTR)DirectIdEdit,
@@ -305,7 +323,8 @@ LRESULT CALLBACK directIdProc(HWND w, UINT msg, WPARAM a, LPARAM b) {
                                                    (HMENU)(INT_PTR)DirectIdApply, GetModuleHandleW(nullptr), nullptr);
         SetWindowSubclass(dialogs.directIdApplyBtn, hoverProc, 1, 0);
         layoutDirectIdControls(w, GetDpiForWindow(w));
-        SetFocus(dialogs.directIdEdit);
+        SetFocus(dialogs.directIdNeedsRelay && dialogs.directIdRelayEdit ? dialogs.directIdRelayEdit
+                                                                        : dialogs.directIdEdit);
         return 0;
     }
     case WM_DPICHANGED: {
@@ -346,6 +365,7 @@ LRESULT CALLBACK directIdProc(HWND w, UINT msg, WPARAM a, LPARAM b) {
         }
         dialogs.directIdEdit = nullptr;
         dialogs.directIdApplyBtn = nullptr;
+        dialogs.directIdRelayEdit = nullptr;
         dialogs.directIdWindow = nullptr;
         return 0;
     }
@@ -363,10 +383,11 @@ void openDirectIdPopover() {
         refreshDirectIdInfo();
     dialogs.directIdHintText.clear();
     dialogs.directIdHintError = false;
+    dialogs.directIdNeedsRelay = !directIdInfo.configured;
     RECT pr = controlScreenRect(DirConnectBtn);
     MONITORINFO mi{sizeof mi};
     GetMonitorInfoW(MonitorFromWindow(mainWindow, MONITOR_DEFAULTTONEAREST), &mi);
-    int w = px(300), h = px(110);
+    int w = px(300), h = dialogs.directIdNeedsRelay ? px(152) : px(110);
     int x = std::clamp<int>(pr.left, mi.rcWork.left + 6, mi.rcWork.right - w - 6);
     int y = pr.bottom + px(6);
     if (y + h > mi.rcWork.bottom - 6)
@@ -380,7 +401,30 @@ void openDirectIdPopover() {
 void applyDirectIdFromPopover() {
     if (!dialogs.directIdWindow)
         return;
+    // Relay field first: when missing, the relay must be configured before a
+    // connection by ID can be attempted.
+    if (dialogs.directIdNeedsRelay) {
+        auto relaySpec = getText(dialogs.directIdRelayEdit);
+        if (relaySpec.find_first_not_of(L" \t\r\n") == std::wstring::npos) {
+            dialogs.directIdHintText = T(tv::i18n::Key::DirectRelayFieldHint);
+            dialogs.directIdHintError = true;
+            InvalidateRect(dialogs.directIdWindow, nullptr, FALSE);
+            return;
+        }
+        if (!setDirectRelayConfig(relaySpec)) {
+            dialogs.directIdHintText = T(tv::i18n::Key::DirectRelayFieldHint);
+            dialogs.directIdHintError = true;
+            InvalidateRect(dialogs.directIdWindow, nullptr, FALSE);
+            return;
+        }
+    }
     auto raw = getText(dialogs.directIdEdit);
+    // Relay saved and no ID typed: just close (config done).
+    if (dialogs.directIdNeedsRelay && raw.find_first_not_of(L" \t\r\n") == std::wstring::npos) {
+        DestroyWindow(dialogs.directIdWindow);
+        render();
+        return;
+    }
     // Normalize: strip spaces/dashes, uppercase, optional TIC- prefix.
     std::wstring id;
     for (wchar_t ch : raw) {

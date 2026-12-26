@@ -247,6 +247,8 @@ final class HubViewController: NSViewController {
             guard let self else { done(nil); return }
             self.model.setDirectPort(port, completion: done)
         }
+        directCard.onConnectByID = { [weak self] in self?.model.connectByID($0) }
+        directCard.onSaveRelay = { [weak self] in self?.model.saveDirectRelay($0) }
 
         model.onChange = { [weak self] state in self?.render(state) }
 

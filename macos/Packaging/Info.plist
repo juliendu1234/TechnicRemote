@@ -24,6 +24,8 @@
     <string>13.0</string>
     <key>LSUIElement</key>
     <true/>
+    <key>TechnicDirectDefaultRelay</key>
+    <string></string>
     <key>NSLocalNetworkUsageDescription</key>
     <string>Technic Remote connects your browser to this Mac over your Tailscale network.</string>
     <key>NSAudioCaptureUsageDescription</key>

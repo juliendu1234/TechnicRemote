@@ -3,6 +3,12 @@
 All notable changes to Technic Remote are documented in this file.
 Each release section is the single source of truth for GitHub Release notes (extracted via `python3 scripts/extract-changelog.py <version>`).
 
+## v2.5.2 (2026-12-26)
+
+### Highlights
+- **Configure the Technic Direct relay from the app**: The connect-by-ID popover (Windows) and the Direct card (macOS) now include a relay field when no relay is configured — type `host:8444` or `https://assistance.example.com` once and connection-by-ID works. The setting is written to `~/.technic-remote/direct.json` (connector token preserved). Clarified the unconfigured-relay hint in all 9 languages.
+- **Unique ID & connect-by-ID on macOS**: The macOS Direct card now shows the machine ID (`TIC-XXXXXX`, same `~/.technic-remote/direct.json` file as the connector) with a copy button, plus a connect-by-ID field. The Windows panel gained the same relay field and an optional build-time default relay (`TECHNIC_DIRECT_DEFAULT_RELAY` CMake option for Windows, `TechnicDirectDefaultRelay` Info.plist key on macOS) so custom forks can ship pre-configured.
+
 ## v2.5.1 (2026-12-26)
 
 ### Highlights

@@ -416,6 +416,8 @@ final class DirectShareCard: NSObject {
     var onCopyLink: (() -> Void)?
     var onRotateToken: (() -> Void)?
     var onSetPort: ((UInt16, @escaping @MainActor (String?) -> Void) -> Void)?
+    var onConnectByID: ((String) -> Void)?
+    var onSaveRelay: ((String) -> Void)?
     var onCopyErrorForAI: (() -> Void)? {
         get { aiCopyButton.onClick }
         set { aiCopyButton.onClick = newValue }
@@ -445,6 +447,18 @@ final class DirectShareCard: NSObject {
     private let aiCopyButton = ModernButton(variant: .secondary, compact: true, title: AppLanguage.shared.t("ai.copy"))
     private let aiRow = HubTheme.makeStack(orientation: .horizontal, alignment: .centerY, spacing: 8)
     private var qrBadge = QRCodeBadge()
+
+    // Technic Direct unique machine ID + connect-by-ID
+    private let idTitleLabel = HubTheme.makeLabel("", size: 12, color: .secondaryLabelColor)
+    private let idValueLabel = HubTheme.makeLabel("", size: 16, weight: .semibold, monospaced: true)
+    private let idCopyButton = ModernButton(variant: .secondary, compact: true, title: AppLanguage.shared.t("direct.idCopy"))
+    private let connectField = NSTextField(string: "")
+    private let connectButton = ModernButton(variant: .primary, compact: true, title: AppLanguage.shared.t("direct.connectTitle"))
+    private let relayField = NSTextField(string: "")
+    private let relaySaveButton = ModernButton(variant: .secondary, compact: true, title: AppLanguage.shared.t("direct.portApply"))
+    private let relayHintLabel = HubTheme.makeLabel("", size: 11.5, color: .secondaryLabelColor, singleLine: false)
+    private let relayRow = HubTheme.makeStack(orientation: .vertical, alignment: .width, spacing: 6)
+    private let connectStack = HubTheme.makeStack(orientation: .vertical, alignment: .width, spacing: 10)
 
     private var currentInterfaces: [DirectNetworkInterface] = []
     private var selectedInterfaceAddress: String?
@@ -536,13 +550,84 @@ final class DirectShareCard: NSObject {
         aiRow.addArrangedSubview(HubTheme.makeSpacer(priority: .init(1)))
         aiRow.isHidden = true
 
-        let rootStack = HubTheme.makeStack([topRow, aiRow, expandedStack], orientation: .vertical, alignment: .width, spacing: 12)
+        // Unique ID row + connect-by-ID + relay configuration
+        idValueLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        idCopyButton.setContentHuggingPriority(.required, for: .horizontal)
+        idCopyButton.onClick = { [weak self] in
+            guard let self else { return }
+            let id = self.idValueLabel.stringValue
+            guard !id.isEmpty, id != "\u{2014}" else { return }
+            let pasteboard = NSPasteboard.general
+            pasteboard.clearContents()
+            pasteboard.setString(id, forType: .string)
+            self.idCopyButton.configure(title: AppLanguage.shared.t("ai.copied"))
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in
+                self?.idCopyButton.configure(title: AppLanguage.shared.t("direct.idCopy"))
+            }
+        }
+
+        let idRow = HubTheme.makeStack(
+            [idTitleLabel, idValueLabel, HubTheme.makeSpacer(minWidth: 8), idCopyButton],
+            orientation: .horizontal, alignment: .centerY, spacing: 10
+        )
+
+        for field in [connectField, relayField] {
+            field.font = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
+            field.translatesAutoresizingMaskIntoConstraints = false
+            field.heightAnchor.constraint(equalToConstant: 30).isActive = true
+            field.focusRingType = .standard
+            field.lineBreakMode = .byClipping
+            field.usesSingleLineMode = true
+            field.cell?.isScrollable = true
+        }
+        connectField.target = self
+        connectField.action = #selector(connectFieldSubmitted(_:))
+        relayField.target = self
+        relayField.action = #selector(relayFieldSubmitted(_:))
+
+        connectButton.setContentHuggingPriority(.required, for: .horizontal)
+        connectButton.onClick = { [weak self] in self?.submitConnect() }
+        let connectRow = HubTheme.makeStack(
+            [connectField, connectButton],
+            orientation: .horizontal, alignment: .centerY, spacing: 8
+        )
+
+        relaySaveButton.setContentHuggingPriority(.required, for: .horizontal)
+        relaySaveButton.onClick = { [weak self] in self?.submitRelay() }
+        let relayInputRow = HubTheme.makeStack(
+            [relayField, relaySaveButton],
+            orientation: .horizontal, alignment: .centerY, spacing: 8
+        )
+        relayRow.addArrangedSubview(relayInputRow)
+        relayRow.addArrangedSubview(relayHintLabel)
+
+        connectStack.addArrangedSubview(idRow)
+        connectStack.addArrangedSubview(connectRow)
+        connectStack.addArrangedSubview(relayRow)
+
+        let rootStack = HubTheme.makeStack([topRow, aiRow, connectStack, expandedStack], orientation: .vertical, alignment: .width, spacing: 12)
         view.addSubview(rootStack)
         rootStack.pinEdges(to: view)
     }
 
     func update(state: HubState, lang: AppLanguage) {
         titleLabel.stringValue = lang.t("direct.title")
+
+        // Technic Direct ID & connect-by-ID (visible on the Direct tab always)
+        idTitleLabel.stringValue = lang.t("direct.idLabel")
+        idValueLabel.stringValue = state.directID ?? "\u{2014}"
+        idCopyButton.isHidden = state.directID == nil
+        idCopyButton.isEnabled = state.directID != nil
+        connectField.placeholderString = lang.t("direct.connectHint")
+        connectButton.configure(title: lang.t("direct.connectTitle"))
+        relayField.placeholderString = lang.t("direct.relayFieldHint")
+        relaySaveButton.configure(title: lang.t("direct.portApply"))
+        let relayConfigured = state.directRelayConfigured
+        relayRow.isHidden = relayConfigured && state.directConnectHint == nil
+        let hint = state.directConnectHint ?? (relayConfigured ? "" : lang.t("direct.relayMissing"))
+        relayHintLabel.stringValue = hint
+        relayHintLabel.textColor = (state.directConnectHint != nil || !relayConfigured) ? .systemOrange : .secondaryLabelColor
+
         currentPort = state.directPort
         portLabel.stringValue = ":\(state.directPort)"
         portPill.customAccessibilityLabel = "\(lang.t("direct.portTitle")) :\(state.directPort)"
@@ -600,6 +685,26 @@ final class DirectShareCard: NSObject {
 
     @objc private func switchToggled(_ sender: NSSwitch) {
         onToggleEnabled?(sender.state == .on)
+    }
+
+    @objc private func connectFieldSubmitted(_ sender: NSTextField) {
+        submitConnect()
+    }
+
+    @objc private func relayFieldSubmitted(_ sender: NSTextField) {
+        submitRelay()
+    }
+
+    private func submitConnect() {
+        let raw = connectField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !raw.isEmpty else { return }
+        onConnectByID?(raw)
+    }
+
+    private func submitRelay() {
+        let raw = relayField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !raw.isEmpty else { return }
+        onSaveRelay?(raw)
     }
 
     private func showInterfaceMenu() {
