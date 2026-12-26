@@ -1,6 +1,7 @@
 #include <winsock2.h>
 #include "Host.h"
 #include "HostInternal.h"
+#include "DirectRelay.h"
 #include "mdns/DirectMdns.h"
 #include "DisplayModes.h"
 #include "Firewall.h"
@@ -489,6 +490,14 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
         }
     }
     rtc.startHevcProbe();
+    // Register this machine with the Technic Direct relay so viewers can
+    // reach it by ID; tunnels are bridged to the direct server bound below.
+    if (!test && !options) {
+        directrelay::start([&] {
+            std::lock_guard dlock(directServerMutex);
+            return boundDirectPort;
+        });
+    }
     if (test) refresh();
     std::jthread maintenance([&](std::stop_token stop){
         if (!test && !stop.stop_requested() && !quitting) refresh();
@@ -596,6 +605,7 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
     });
     if (options && options->listening) options->listening(state.port);
     server.listen_after_bind();
+    directrelay::stop();
     stopDirectServer();
     maintenance.request_stop();
     maintenance.join();

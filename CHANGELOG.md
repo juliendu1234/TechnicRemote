@@ -3,6 +3,11 @@
 All notable changes to Technic Remote are documented in this file.
 Each release section is the single source of truth for GitHub Release notes (extracted via `python3 scripts/extract-changelog.py <version>`).
 
+## v2.7.0 (2026-12-26)
+
+### Added
+- **Native relay connector on Windows**: the app now registers itself with the official relay (REG id/token on :8447) so the machine shows up as **online** and viewers can connect by ID. Previously only the standalone `connector.mjs` script knew how to register — Windows apps displayed their ID but were never visible on the relay (root cause of "Aucun ordinateur en ligne"). Data tunnels are bridged to the local Direct server (127.0.0.1:7444) with reconnect/backoff and PING keepalive, exactly mirroring the connector.mjs wire protocol.
+
 ## v2.6.2 (2026-12-26)
 
 ### Fixed
