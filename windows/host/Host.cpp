@@ -526,7 +526,7 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
     if (!test) {
         std::thread([] {
             if (vdd::queryDriverState() != vdd::DriverState::NotInstalled) return;
-            if (!isProcessElevated()) return;
+            if (!vdd::isProcessElevated()) return;
             vdd::downloadAndInstallDriverSilent(1920, 1080, false);
         }).detach();
     }
