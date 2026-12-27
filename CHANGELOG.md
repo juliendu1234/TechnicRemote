@@ -3,6 +3,18 @@
 All notable changes to Technic Remote are documented in this file.
 Each release section is the single source of truth for GitHub Release notes (extracted via `python3 scripts/extract-changelog.py <version>`).
 
+## v2.7.4 (2026-12-27)
+
+### Fixed
+- **The viewer page asked for an access code on relay connections**: session routes
+  always enforced the Direct Network cookie (`isDirectCookieValid`), which a viewer
+  connecting through the relay never has — the page fell back to the 6-character
+  access code prompt. The relay-local listener now registers its routes with
+  `relayBypass=true`: sessions opened through the relay tunnel skip the cookie
+  gate (the relay's 10-digit ID remains the gatekeeper) and the index page serves
+  its inline bootstrap like an authenticated LAN session. The LAN direct server
+  (:7444) keeps its cookie/token auth unchanged.
+
 ## v2.7.3 (2026-12-27)
 
 ### Fixed

@@ -166,7 +166,8 @@ void writeUpdateStatus(MutJsonVal out, const updater::RemoteSnapshot& s) {
     }
 }
 
-void registerCommonRoutes(http::Server& srv, bool isDirect, HostState& state) {
+void registerCommonRoutes(http::Server& srv, bool isDirect, HostState& state,
+                          bool relayBypass) {
     auto& test = state.test;
     auto& physicalModes = state.physicalModes;
     auto& web = state.web;
@@ -740,7 +741,7 @@ void registerCommonRoutes(http::Server& srv, bool isDirect, HostState& state) {
         out.root().set("active", enable);
         reply(res, out);
     });
-    registerSessionRoutes(srv, isDirect, state);
+    registerSessionRoutes(srv, isDirect, state, relayBypass);
     srv.Get("/icon-180.png", [web](const Req&, Res& res){
         if (res.file(fs::join(web, L"icon-180.png"), "image/png")) return;
         auto png = cachedAppleTouchIconPng();
@@ -748,8 +749,8 @@ void registerCommonRoutes(http::Server& srv, bool isDirect, HostState& state) {
         res.set_content(std::move(png), "image/png");
         res.set_header("Cache-Control", "public, max-age=86400");
     });
-    auto serveIndexHtml = [&, web, isDirect, buildStatusDoc](const Req& r, Res& res) {
-        bool allowInline = !isDirect;
+    auto serveIndexHtml = [&, web, isDirect, relayBypass, buildStatusDoc](const Req& r, Res& res) {
+        bool allowInline = !isDirect || relayBypass;
         if (isDirect) {
             std::string tok;
             { std::lock_guard lock(mutex); tok = directCfg.token; }

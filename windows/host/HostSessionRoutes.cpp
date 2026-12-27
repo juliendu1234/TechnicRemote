@@ -91,7 +91,8 @@ RECT resolveDisplayBounds(const std::string& displayId) {
 }
 } // namespace
 
-void registerSessionRoutes(http::Server& srv, bool isDirect, HostState& state) {
+void registerSessionRoutes(http::Server& srv, bool isDirect, HostState& state,
+                           bool relayBypass) {
     auto& test = state.test;
     auto& local = state.local;
     auto& available = state.available;
@@ -179,7 +180,8 @@ void registerSessionRoutes(http::Server& srv, bool isDirect, HostState& state) {
             std::lock_guard lock(mutex);
             if (survivingSessions() >= 8) return replyError(res, "Host session limit reached", 429);
             if (isDirect) {
-                if (!directCfg.enabled || !isDirectCookieValid(r, directCfg.token)) {
+                if (!relayBypass &&
+                    (!directCfg.enabled || !isDirectCookieValid(r, directCfg.token))) {
                     return replyError(res, "Authentication required.", 401);
                 }
                 auto directIp = resolveDirectHostIP(r.get_header_value("Host"), owner);
@@ -210,7 +212,8 @@ void registerSessionRoutes(http::Server& srv, bool isDirect, HostState& state) {
             if (survivingSessions() >= 8) {
                 rejectStatus = 429;
                 rejectMsg = "Host session limit reached";
-            } else if (isDirect && (!directCfg.enabled || !isDirectCookieValid(r, directCfg.token))) {
+            } else if (isDirect && !relayBypass &&
+                       (!directCfg.enabled || !isDirectCookieValid(r, directCfg.token))) {
                 rejectStatus = 401;
                 rejectMsg = "Authentication required.";
             } else {
@@ -270,7 +273,8 @@ void registerSessionRoutes(http::Server& srv, bool isDirect, HostState& state) {
         std::vector<std::shared_ptr<Session>> displaced;
         {
             std::lock_guard lock(mutex);
-            if (isDirect && (!directCfg.enabled || !isDirectCookieValid(r, directCfg.token))) {
+            if (isDirect && !relayBypass &&
+                (!directCfg.enabled || !isDirectCookieValid(r, directCfg.token))) {
                 sessions.erase(key);
                 return replyError(res, "Authentication required.", 401);
             }

@@ -509,7 +509,7 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
                 (void)res;
                 return http::Server::HandlerResponse::Unhandled;
             });
-            registerCommonRoutes(*rs, true, state);
+            registerCommonRoutes(*rs, true, state, /*relayBypass=*/true);
             if (rs->bind_to_port("127.0.0.1", kRelayLocalPort)) {
                 http::Server* raw = rs.get();
                 relayThread = std::thread([raw] { raw->listen_after_bind(); });
