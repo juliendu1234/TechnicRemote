@@ -3,6 +3,14 @@
 All notable changes to Technic Remote are documented in this file.
 Each release section is the single source of truth for GitHub Release notes (extracted via `python3 scripts/extract-changelog.py <version>`).
 
+## v2.7.3 (2026-12-27)
+
+### Fixed
+- **By-ID connections now reach the machine**: viewer requests through the relay arrive as `GET /r/<ID>/...` on the host's local server, which answered **404** (the security headers in the observed response prove the request crossed the whole relay chain and died on the host). Two gaps closed on the host side:
+  - a dedicated **relay-local listener** on `127.0.0.1:7445` — reachable only by the local connector bridge, serving the full web app **without the direct token** (the relay's 10-digit ID is the gatekeeper, like AnyDesk);
+  - the public `/r/<ID>/` path prefix is **stripped for every request** before routing (TailHTTP pre-route handlers can now rewrite the path).
+  - the connector bridges relay tunnels to this listener; the token-authenticated direct server (:7444, LAN) is unchanged.
+
 ## v2.7.2 (2026-12-26)
 
 ### Fixed

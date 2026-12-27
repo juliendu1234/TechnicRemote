@@ -62,7 +62,9 @@ public:
     enum class HandlerResponse { Handled, Unhandled };
     using Handler = std::function<void(const Request&, Response&)>;
     using StreamHandler = std::function<void(const Request&, Response&, const ContentReader&)>;
-    using PreRoute = std::function<HandlerResponse(const Request&, Response&)>;
+    // Non-const Request so a pre-route handler can rewrite the path (used
+    // by the relay-local listener to strip the public /r/<ID>/ prefix).
+    using PreRoute = std::function<HandlerResponse(Request&, Response&)>;
     Server();
     ~Server();
     bool wsaOk() const { return wsaOk_; }

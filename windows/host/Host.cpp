@@ -489,13 +489,44 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
             directBindPending.store(true, std::memory_order_release);
         }
     }
+    // Relay-local server: viewer traffic from the Technic Direct relay is
+    // bridged by the connector to this loopback listener. It is bound to
+    // 127.0.0.1 only (the connector is the only client) and skips the direct
+    // token auth — the relay's 10-digit ID is the gatekeeper. The public
+    // relay URL nests the web app under /r/<ID>/, so the prefix is stripped
+    // here for every request.
+    std::unique_ptr<http::Server> relayServer;
+    std::thread relayThread;
+    constexpr uint16_t kRelayLocalPort = 7445;
+    if (!test && !options) {
+        auto rs = std::make_unique<http::Server>();
+        if (rs->wsaOk()) {
+            rs->set_pre_routing_handler([&](Req& r, Res& res) {
+                if (r.path.starts_with("/r/")) {
+                    const auto rest = r.path.find('/', 3);
+                    r.path = rest == std::string::npos ? "/" : r.path.substr(rest);
+                }
+                (void)res;
+                return http::Server::HandlerResponse::Unhandled;
+            });
+            registerCommonRoutes(*rs, true, state);
+            if (rs->bind_to_port("127.0.0.1", kRelayLocalPort)) {
+                http::Server* raw = rs.get();
+                relayThread = std::thread([raw] { raw->listen_after_bind(); });
+                relayServer = std::move(rs);
+            } else {
+                OutputDebugStringA("[direct-relay] 127.0.0.1:7445 bind failed\n");
+            }
+        }
+    }
     rtc.startHevcProbe();
     // Register this machine with the Technic Direct relay so viewers can
-    // reach it by ID; tunnels are bridged to the direct server bound below.
+    // reach it by ID; tunnels are bridged to the relay-local listener above
+    // (or the direct server as a fallback).
     if (!test && !options) {
         directrelay::start([&] {
             std::lock_guard dlock(directServerMutex);
-            return boundDirectPort;
+            return relayServer ? kRelayLocalPort : boundDirectPort;
         });
     }
     if (test) refresh();
@@ -606,6 +637,9 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
     if (options && options->listening) options->listening(state.port);
     server.listen_after_bind();
     directrelay::stop();
+    if (relayServer) relayServer->stop();
+    if (relayThread.joinable()) relayThread.join();
+    relayServer.reset();
     stopDirectServer();
     maintenance.request_stop();
     maintenance.join();
