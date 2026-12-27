@@ -252,6 +252,11 @@ function handleControlSocket(sock) {
         if (entry && !entry.data) {
           entry.data = sock;
           pendingData.delete(connId);
+          // From here on this socket is a raw byte pipe. The control parser
+          // must let go entirely: otherwise the first line of the host's HTTP
+          // response is parsed as a command, the relay answers ERR and
+          // destroys the socket mid-transfer (truncated pages for viewers).
+          sock.removeAllListeners();
           entry.resolve(sock);
         } else {
           sock.destroy();
@@ -297,6 +302,7 @@ function handleControlSocket(sock) {
         if (entry && !entry.data) {
           entry.data = sock;
           pendingData.delete(connId);
+          sock.removeAllListeners();
           entry.resolve(sock);
         } else {
           sock.destroy();
