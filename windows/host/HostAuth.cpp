@@ -404,7 +404,18 @@ void registerDirectAuth(http::Server& srv, HostState& state) {
             }
         }
 
-        if (r.path.starts_with("/api/")) {
+        // Session/viewer endpoints stay open: connecting on the LAN or through
+        // the relay is gated by the URL/ID itself, never by the access code.
+        // Configuration and admin endpoints keep the cookie gate.
+        static const char* const kOpenSessionApis[] = {
+            "/api/status", "/api/offer", "/api/control-state", "/api/sessions/",
+            "/api/displays/", "/api/drop-target", "/api/clipboard", "/api/files/",
+        };
+        bool sessionApi = false;
+        for (const char* prefix : kOpenSessionApis) {
+            if (r.path.starts_with(prefix)) { sessionApi = true; break; }
+        }
+        if (r.path.starts_with("/api/") && !sessionApi) {
             if (!cookieAuth) {
                 replyAuthError(res, "Authentication required.", 401);
                 return http::Server::HandlerResponse::Handled;

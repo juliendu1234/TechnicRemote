@@ -92,7 +92,7 @@ RECT resolveDisplayBounds(const std::string& displayId) {
 } // namespace
 
 void registerSessionRoutes(http::Server& srv, bool isDirect, HostState& state,
-                           bool relayBypass) {
+                           bool /*relayBypass*/) {
     auto& test = state.test;
     auto& local = state.local;
     auto& available = state.available;
@@ -135,7 +135,7 @@ void registerSessionRoutes(http::Server& srv, bool isDirect, HostState& state,
     };
     srv.Get("/api/control-state", control);
     srv.Post("/api/control-state", control);
-    srv.Post("/api/offer", [&, isDirect, ownerOf](const Req& r, Res& res){
+    srv.Post("/api/offer", [&, isDirect, relayBypass, ownerOf](const Req& r, Res& res){
         if (!test) state.updaterMgr.checkIfStale(resolvedLanguage(), skippedUpdateVersion());
         if (!isDirect && !test && local(r)) return replyError(res, "Open Technic Remote from another tailnet device", 403);
         if (!test) wakeDisplay();
@@ -180,10 +180,6 @@ void registerSessionRoutes(http::Server& srv, bool isDirect, HostState& state,
             std::lock_guard lock(mutex);
             if (survivingSessions() >= 8) return replyError(res, "Host session limit reached", 429);
             if (isDirect) {
-                if (!relayBypass &&
-                    (!directCfg.enabled || !isDirectCookieValid(r, directCfg.token))) {
-                    return replyError(res, "Authentication required.", 401);
-                }
                 auto directIp = resolveDirectHostIP(r.get_header_value("Host"), owner);
                 if (directIp.empty()) return replyError(res, "No active IPv4 interface available for Direct Network.", 500);
                 hostIPs = {std::move(directIp)};
@@ -212,10 +208,6 @@ void registerSessionRoutes(http::Server& srv, bool isDirect, HostState& state,
             if (survivingSessions() >= 8) {
                 rejectStatus = 429;
                 rejectMsg = "Host session limit reached";
-            } else if (isDirect && !relayBypass &&
-                       (!directCfg.enabled || !isDirectCookieValid(r, directCfg.token))) {
-                rejectStatus = 401;
-                rejectMsg = "Authentication required.";
             } else {
                 sessions.emplace(key, Active{owner, clientId, hostIPs, isDirect, session});
                 idleSince.reset();
@@ -273,11 +265,6 @@ void registerSessionRoutes(http::Server& srv, bool isDirect, HostState& state,
         std::vector<std::shared_ptr<Session>> displaced;
         {
             std::lock_guard lock(mutex);
-            if (isDirect && !relayBypass &&
-                (!directCfg.enabled || !isDirectCookieValid(r, directCfg.token))) {
-                sessions.erase(key);
-                return replyError(res, "Authentication required.", 401);
-            }
             if (sessions.find(key) == sessions.end()) {
                 return replyError(res, isDirect ? "Authentication required." : "Session closed", isDirect ? 401 : 404);
             }

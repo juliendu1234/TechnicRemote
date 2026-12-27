@@ -3,6 +3,20 @@
 All notable changes to Technic Remote are documented in this file.
 Each release section is the single source of truth for GitHub Release notes (extracted via `python3 scripts/extract-changelog.py <version>`).
 
+## v2.7.5 (2026-12-27)
+
+### Fixed
+- **Root cause of the persistent access-code prompt**: `relayBypass` was captured
+  by reference into the `/api/offer` route lambda whose stack frame dies when route
+  registration returns — reading it at request time is undefined behavior, so the
+  bypass flag was effectively garbage and the Direct Network cookie gate still
+  fired on relay tunnels. It is now captured by value.
+- **Session connections never require an access code anymore** (explicit product
+  decision): the Direct Network cookie checks in the session routes were removed
+  entirely, on the LAN direct server and the relay listener alike. Connecting by
+  relay ID or on the LAN is gated by the ID/URL itself. Configuration endpoints
+  (`/api/settings` and admin routes) keep their local/cookie protection.
+
 ## v2.7.4 (2026-12-27)
 
 ### Fixed
