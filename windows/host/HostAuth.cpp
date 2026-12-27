@@ -409,7 +409,7 @@ void registerDirectAuth(http::Server& srv, HostState& state) {
         // Configuration and admin endpoints keep the cookie gate.
         static const char* const kOpenSessionApis[] = {
             "/api/status", "/api/offer", "/api/control-state", "/api/sessions/",
-            "/api/displays/", "/api/drop-target", "/api/clipboard", "/api/files/",
+            "/api/displays/", "/api/drop-target",
         };
         bool sessionApi = false;
         for (const char* prefix : kOpenSessionApis) {

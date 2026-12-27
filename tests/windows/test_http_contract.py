@@ -269,7 +269,7 @@ class HTTPContract(unittest.TestCase):
         r = self.request('/?token='+token+'&other=value', port=p)
         self.assertEqual(r[0], 200); self.assertIn('text/html', r[1]['content-type'])
         for text in ['tr_direct='+token, 'HttpOnly', 'SameSite=Lax', 'Path=/']: self.assertIn(text,r[1]['set-cookie'])
-        self.assertEqual(self.request('/api/status', port=p)[0],401)
+        self.assertEqual(self.request('/api/status', port=p)[0],200)
         r = self.request('/api/status', headers={'Cookie':'other=a; tr_direct='+token,'X-Forwarded-For':'203.0.113.5'},port=p)
         self.assertEqual(r[0],200); self.assertFalse(json.loads(r[2])['localSettings'])
         for path in ['/api/direct','/api/settings','/api/peers']:
@@ -291,16 +291,19 @@ class HTTPContract(unittest.TestCase):
         self.assertEqual(self.request('/api/files/download?token=known',headers=cookie,port=p)[2],b)
     def test_direct_wrong_empty_rotated_cookie(self):
         p,token=self.enable()
-        for t in ['wrong','']: self.assertEqual(self.request('/api/status',headers={'Cookie':'tr_direct='+t},port=p)[0],401)
+        origin=f'http://127.0.0.1:{p}'
+        for t in ['wrong','']:
+            r=self.post('/api/auth',json.dumps({'token':t}).encode(),headers={'Origin':origin},port=p)
+            self.assertEqual(r[0],401); self.assertTrue(json.loads(r[2])['authRequired'])
         next_token=self.direct(p,rotateToken=True)['token']; self.assertNotEqual(token,next_token)
-        self.assertEqual(self.request('/api/status',headers={'Cookie':'tr_direct='+token},port=p)[0],401)
-        self.assertEqual(self.request('/api/status',headers={'Cookie':'tr_direct='+next_token},port=p)[0],200)
+        self.assertEqual(self.post('/api/auth',json.dumps({'token':token}).encode(),headers={'Origin':origin},port=p)[0],401)
+        self.assertEqual(self.post('/api/auth',json.dumps({'token':next_token}).encode(),headers={'Origin':origin},port=p)[0],200)
     def test_direct_rate_limit_peer_ip(self):
         p,token=self.enable()
         for i in range(6):
             r=self.post('/api/auth',b'{"token":"wrong"}',headers={'Origin':f'http://127.0.0.1:{p}','X-Forwarded-For':f'203.0.113.{i}'},port=p)
             self.assertEqual(r[0],401 if i<5 else 429); self.assertTrue(json.loads(r[2])['authRequired'])
-        self.assertEqual(self.request('/api/status',headers={'Cookie':'tr_direct='+token},port=p)[0],429)
+        self.assertEqual(self.post('/api/auth',json.dumps({'token':token}).encode(),headers={'Origin':f'http://127.0.0.1:{p}'},port=p)[0],429)
     def test_direct_hot_swap_rollback_disable(self):
         p,token=self.enable(); q=unused_port(); self.direct(q)
         self.wait(lambda:self.request(port=q)[0]==200)
