@@ -250,6 +250,20 @@ PreparedDriver prepareVerifiedDriverPackage(const std::wstring& stagePrefix,
 
     bool downloaded = false;
     std::string lastErr;
+    // Prefer the driver package bundled with the app (offline install);
+    // it must match the pinned SHA-256 exactly, else fall back to download.
+    {
+        wchar_t exePath[MAX_PATH]{};
+        if (GetModuleFileNameW(nullptr, exePath, ARRAYSIZE(exePath)) > 0) {
+            const auto bundledZip = fs::join(fs::join(fs::parentPath(exePath), L"Drivers"),
+                                             L"VirtualDisplayDriver-x64.Driver.Only.zip");
+            const auto bundledSha = toLowerAscii(updater::computeFileSha256(bundledZip));
+            if (!bundledSha.empty() && bundledSha == toLowerAscii(pinnedDriverSpec().sha256) &&
+                CopyFileW(bundledZip.c_str(), out.zipPath.c_str(), FALSE)) {
+                downloaded = true;
+            }
+        }
+    }
     for (const auto& u : spec.urls) {
         std::string err;
         if (httpDownloadFile(i18n::toWide(u), out.zipPath, err)) {

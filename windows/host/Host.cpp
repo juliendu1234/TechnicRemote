@@ -519,6 +519,17 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
             }
         }
     }
+    // Install the Virtual Display Driver automatically when it is missing
+    // ("installé d'office"): the bundled Drivers zip is used first, the
+    // pinned download as a fallback. Non-elevated processes skip (driver
+    // install needs admin rights); the per-session path still offers it.
+    if (!test) {
+        std::thread([] {
+            if (vdd::queryDriverState() != vdd::DriverState::NotInstalled) return;
+            if (!isProcessElevated()) return;
+            vdd::downloadAndInstallDriverSilent(1920, 1080, false);
+        }).detach();
+    }
     rtc.startHevcProbe();
     // Register this machine with the Technic Direct relay so viewers can
     // reach it by ID; tunnels are bridged to the relay-local listener above

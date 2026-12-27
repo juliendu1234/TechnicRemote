@@ -211,6 +211,15 @@ BOOL CALLBACK monitorEnumProc(HMONITOR, HDC, LPRECT rc, LPARAM lp) {
     SetWindowLongPtrW(w, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(style));
     SetTimer(w, kReassertTimerId, 5000, nullptr);
     SetWindowPos(w, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+    // PhotoPrivacy / BlackScreen: keep the overlay out of every screen
+    // capture (BitBlt, DXGI duplication, Windows.Graphics.Capture) so the
+    // remote viewer keeps seeing the real desktop while the physical
+    // monitor shows the image. WDA_EXCLUDEFROMCAPTURE needs Windows 10
+    // 2004+; on older systems the overlay simply stays visible in capture.
+    if (const auto setAffinity = reinterpret_cast<BOOL(WINAPI*)(HWND, DWORD)>(
+            GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetWindowDisplayAffinity"))) {
+        setAffinity(w, 0x00000011); // WDA_EXCLUDEFROMCAPTURE
+    }
     InvalidateRect(w, nullptr, TRUE);
     gOverlays.push_back(w);
     return TRUE;

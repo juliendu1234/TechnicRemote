@@ -58,6 +58,32 @@ enum DirectIDConfig {
             write(info)
         }
 
+        // Legacy official-relay configs used the 8444/8443 pair (or a
+        // public URL without a port). Migrate them to the official
+        // 8447/8446 split so probes and viewer URLs do not hit dead ports
+        // (or port 80).
+        let officialHost = "assistance.technic-informatique.fr"
+        var migratedRelay = false
+        if info.relay == officialHost || info.relay == "\(officialHost):8444" {
+            info.relay = officialRelay
+            info.relayPublic = officialRelayPublic
+            info.tls = false
+            info.fromDefaultRelay = true
+            migratedRelay = true
+        }
+        let legacyPublics: [String] = [
+            officialHost,
+            "http://\(officialHost)",
+            "https://\(officialHost)",
+            "http://\(officialHost):8443",
+            "https://\(officialHost):8443",
+        ]
+        if legacyPublics.contains(info.relayPublic) {
+            info.relayPublic = officialRelayPublic
+            migratedRelay = true
+        }
+        if migratedRelay { write(info) }
+
         if !info.configured {
             // Official relay, hardcoded. Persist it so the connector picks it
             // up too.
@@ -217,10 +243,20 @@ enum DirectIDConfig {
             guard let url = URL(string: trimmed), let host = url.host, !host.isEmpty else { return nil }
             let tls = trimmed.lowercased().hasPrefix("https://")
             let typedPort = url.port ?? 0
-            let controlPort = typedPort == 8443 ? 8444 : (typedPort == 0 ? 8444 : typedPort)
+            // Port pairing: official control 8447 ↔ public 8446; legacy
+            // upstream pair 8444 ↔ 8443 kept for old configs.
+            let controlPort: Int
+            switch typedPort {
+            case 8443: controlPort = 8444
+            case 8446: controlPort = 8447
+            case 0: controlPort = 8447
+            default: controlPort = typedPort
+            }
+            var publicSpec = trimmed.hasSuffix("/") ? String(trimmed.dropLast()) : trimmed
+            if typedPort == 0 && !tls { publicSpec = "http://\(host):8446" }
             return ParsedRelaySpec(
                 relay: "\(host):\(controlPort)",
-                relayPublic: trimmed.hasSuffix("/") ? String(trimmed.dropLast()) : trimmed,
+                relayPublic: publicSpec,
                 tls: tls
             )
         }
@@ -232,9 +268,12 @@ enum DirectIDConfig {
               host.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "." || $0 == "-" }) else { return nil }
         if parts.count == 2 {
             guard let port = Int(parts[1]), port > 0 && port <= 65535 else { return nil }
-            return ParsedRelaySpec(relay: "\(host):\(port)", relayPublic: "", tls: false)
+            // Control port typed: derive the matching public viewer port.
+            let publicPort = port == 8447 ? 8446 : (port == 8444 ? 8443 : port)
+            return ParsedRelaySpec(relay: "\(host):\(port)",
+                                   relayPublic: "http://\(host):\(publicPort)", tls: false)
         }
-        return ParsedRelaySpec(relay: host, relayPublic: "", tls: false)
+        return ParsedRelaySpec(relay: "\(host):8447", relayPublic: "http://\(host):8446", tls: false)
     }
 
     static func splitRelay(_ relay: String) -> (host: String, port: Int) {

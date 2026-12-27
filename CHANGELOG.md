@@ -3,6 +3,23 @@
 All notable changes to Technic Remote are documented in this file.
 Each release section is the single source of truth for GitHub Release notes (extracted via `python3 scripts/extract-changelog.py <version>`).
 
+## v2.7.6 (2026-12-27)
+
+### Fixed
+- **PhotoPrivacy screen-cover bug**: the privacy overlay window is now excluded
+  from every screen capture (`WDA_EXCLUDEFROMCAPTURE`, Windows 10 2004+). The
+  client's physical monitor still shows the image, but the remote viewer keeps
+  seeing the real desktop and can keep working.
+- **macOS relay migration**: configs persisted by older versions pointed at the
+  legacy 8444/8443 relay pair (or a public URL without a port, probing port 80).
+  They are migrated to the official 8447/8446 split on load, and the relay spec
+  parser now pairs 8446->8447 and defaults bare hosts to 8447/8446.
+- **Virtual Display Driver ships with the app**: the pinned driver package
+  (26.12.3, SHA-256-verified) is bundled into the installer payload under
+  `Drivers\` and the host installs it automatically at startup when missing
+  (elevated processes); the download fallback remains for custom setups.
+- **New PhotoPrivacy image** shipped in the host binary.
+
 ## v2.7.5 (2026-12-27)
 
 ### Fixed

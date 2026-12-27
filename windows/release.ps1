@@ -110,6 +110,13 @@ try {
         $src=Join-Path $root $doc
         if(Test-Path -LiteralPath $src){ Copy-Item -LiteralPath $src -Destination $bundle -Force }
     }
+    # Bundle the pinned Virtual Display Driver so installs work offline and
+    # the driver ships with the app by default.
+    $vddZip=Join-Path $PSScriptRoot 'driver\VirtualDisplayDriver-x64.Driver.Only.zip'
+    if(Test-Path -LiteralPath $vddZip){
+        New-Item -ItemType Directory -Force (Join-Path $bundle 'Drivers') | Out-Null
+        Copy-Item -LiteralPath $vddZip -Destination (Join-Path $bundle 'Drivers\VirtualDisplayDriver-x64.Driver.Only.zip') -Force
+    }
     $zipPath=Join-Path (Resolve-Path $OutputDir).Path "Technic Remote-$Version-windows-$Architecture.zip"
     if(Test-Path -LiteralPath $zipPath){ Remove-Item -LiteralPath $zipPath -Force }
     & $pythonExe @pythonArgs "$PSScriptRoot/package_payload.py" zip $bundle $zipPath
