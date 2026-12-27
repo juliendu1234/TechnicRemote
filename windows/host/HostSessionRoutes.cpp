@@ -92,7 +92,7 @@ RECT resolveDisplayBounds(const std::string& displayId) {
 } // namespace
 
 void registerSessionRoutes(http::Server& srv, bool isDirect, HostState& state,
-                           bool /*relayBypass*/) {
+                           bool relayBypass) {
     auto& test = state.test;
     auto& local = state.local;
     auto& available = state.available;
